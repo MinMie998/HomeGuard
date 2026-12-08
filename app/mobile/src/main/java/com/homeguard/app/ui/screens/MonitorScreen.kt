@@ -36,15 +36,13 @@ import androidx.compose.ui.unit.sp
 import com.homeguard.app.network.DataSourceMode
 import com.homeguard.app.network.GatewaySettings
 import com.homeguard.app.network.MonitorUiState
+import com.homeguard.app.ui.components.Door3DViewport
 import com.homeguard.app.ui.components.LabPanel
 import com.homeguard.app.ui.components.SegmentedBar
 import com.homeguard.app.ui.components.StatusPill
 import com.homeguard.app.ui.theme.LabColors
 import com.homeguard.app.ui.theme.MonoStyle
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 
 @Composable
 fun MonitorScreen(
@@ -168,13 +166,13 @@ fun MonitorScreen(
             }
         }
 
-        // Card 1: Top-down CAD Door Angle Blueprint
+        // Card 1: Interactive 3D Hinged Smart Door Studio
         LabPanel(
-            title = "门体姿态俯视图 (MPU6050)",
-            subtitle = "±8° 关门区 · ±15° 开门阈值",
+            title = "3D 门体姿态视窗 (MPU6050)",
+            subtitle = "单指拖曳换视角 · 真铰链开合 · ±15° 阈值",
             trailing = {
                 val (badgeText, badgeColor, badgeBg) = when {
-                    !stmConnected || snap == null -> Triple("离线", LabColors.InkMuted, LabColors.ChassisBg)
+                    !stmConnected -> Triple("离线", LabColors.InkMuted, LabColors.ChassisBg)
                     snap.imuStatus == "unavailable" -> Triple("IMU 不可用", LabColors.Vermilion, LabColors.VermilionSoft)
                     snap.imuStatus == "calibrating" -> Triple("校准中 ${imu?.calibrationPercent ?: 0}%", LabColors.Amber, LabColors.AmberSoft)
                     doorOpenAlert -> Triple("已开启 ≥15°", LabColors.Vermilion, LabColors.VermilionSoft)
@@ -184,12 +182,16 @@ fun MonitorScreen(
                 StatusPill(text = badgeText, accent = badgeColor, softBg = badgeBg)
             }
         ) {
-            DoorBlueprintCanvas(
+            Door3DViewport(
                 turnDeg = turnDeg,
+                rollDeg = angles?.roll,
+                pitchDeg = angles?.pitch,
+                imuStatus = if (stmConnected) (snap?.imuStatus ?: "unknown") else "offline",
+                calibrationPercent = imu?.calibrationPercent ?: 0,
                 isDoorOpen = doorOpenAlert,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(172.dp)
+                    .height(232.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(LabColors.DraftingBg)
                     .border(1.dp, LabColors.HairlineSoft, RoundedCornerShape(10.dp))
@@ -381,129 +383,6 @@ private fun KeyValueRow(key: String, value: String, mono: Boolean = false) {
             style = if (mono) MonoStyle.copy(fontSize = 12.sp) else androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
             fontWeight = FontWeight.Medium,
             color = LabColors.InkPrimary
-        )
-    }
-}
-
-@Composable
-private fun DoorBlueprintCanvas(
-    turnDeg: Double?,
-    isDoorOpen: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-
-        // Drafting dot grid
-        val step = 16.dp.toPx()
-        var y = step
-        while (y < h) {
-            var x = step
-            while (x < w) {
-                drawCircle(Color(0xFFD6DAD1), radius = 1.dp.toPx(), center = Offset(x, y))
-                x += step
-            }
-            y += step
-        }
-
-        val hinge = Offset(w * 0.24f, h * 0.50f)
-        val doorLen = (w * 0.50f).coerceAtMost(h * 0.72f)
-
-        // Door frame walls (left and right jambs)
-        val wallThick = 7.dp.toPx()
-        drawRoundRect(
-            color = LabColors.InkPrimary,
-            topLeft = Offset(hinge.x - 28.dp.toPx(), hinge.y - wallThick / 2),
-            size = Size(28.dp.toPx(), wallThick),
-            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-        )
-        drawRoundRect(
-            color = LabColors.InkPrimary,
-            topLeft = Offset(hinge.x + doorLen, hinge.y - wallThick / 2),
-            size = Size(28.dp.toPx(), wallThick),
-            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-        )
-
-        // Dashed closed reference line
-        drawLine(
-            color = LabColors.InkMuted.copy(alpha = 0.5f),
-            start = hinge,
-            end = Offset(hinge.x + doorLen, hinge.y),
-            strokeWidth = 1.2.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
-        )
-
-        // ±15° vermilion threshold rays & arc
-        val thresholdRadius = doorLen * 0.96f
-        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-        listOf(-15.0, 15.0).forEach { deg ->
-            val rad = deg * PI / 180.0
-            val tip = Offset(
-                hinge.x + (doorLen * cos(rad)).toFloat(),
-                hinge.y - (doorLen * sin(rad)).toFloat()
-            )
-            drawLine(
-                color = LabColors.Vermilion.copy(alpha = 0.65f),
-                start = hinge,
-                end = tip,
-                strokeWidth = 1.2.dp.toPx(),
-                pathEffect = dashEffect
-            )
-        }
-
-        // Sweep arc for ±15° closed/open boundary
-        drawArc(
-            color = LabColors.Vermilion.copy(alpha = 0.25f),
-            startAngle = -15f,
-            sweepAngle = 30f,
-            useCenter = false,
-            topLeft = Offset(hinge.x - thresholdRadius, hinge.y - thresholdRadius),
-            size = Size(thresholdRadius * 2, thresholdRadius * 2),
-            style = Stroke(width = 1.2.dp.toPx(), pathEffect = dashEffect)
-        )
-
-        // Active door leaf
-        val clampedDeg = (turnDeg ?: 0.0).coerceIn(-80.0, 80.0)
-        val rad = clampedDeg * PI / 180.0
-        val doorTip = Offset(
-            hinge.x + (doorLen * cos(rad)).toFloat(),
-            hinge.y - (doorLen * sin(rad)).toFloat()
-        )
-
-        if (turnDeg != null) {
-            // Shaded sweep wedge
-            drawArc(
-                color = (if (isDoorOpen) LabColors.Vermilion else LabColors.Emerald).copy(alpha = 0.14f),
-                startAngle = 0f,
-                sweepAngle = (-clampedDeg).toFloat(),
-                useCenter = true,
-                topLeft = Offset(hinge.x - doorLen, hinge.y - doorLen),
-                size = Size(doorLen * 2, doorLen * 2)
-            )
-        }
-
-        val doorColor = when {
-            turnDeg == null -> LabColors.InkMuted
-            isDoorOpen -> LabColors.Vermilion
-            else -> LabColors.Emerald
-        }
-
-        drawLine(
-            color = doorColor,
-            start = hinge,
-            end = doorTip,
-            strokeWidth = 5.5.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-
-        // Hinge pivot
-        drawCircle(color = LabColors.Surface, radius = 5.5.dp.toPx(), center = hinge)
-        drawCircle(
-            color = LabColors.InkPrimary,
-            radius = 5.5.dp.toPx(),
-            center = hinge,
-            style = Stroke(width = 2.dp.toPx())
         )
     }
 }

@@ -68,12 +68,14 @@ class MainActivity : ComponentActivity() {
     private var selectedTab by mutableIntStateOf(0)
     private var nfcStatus by mutableStateOf(NfcHardwareStatus.NO_NFC)
     private var deepLinkNotice by mutableStateOf<String?>(null)
+    private var lastCrashLog by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        nfcAdapter = NfcAdapter.getDefaultAdapter(this)
+        nfcAdapter = runCatching { NfcAdapter.getDefaultAdapter(this) }.getOrNull()
         cardEmulation = nfcAdapter?.let { runCatching { CardEmulation.getInstance(it) }.getOrNull() }
-        handleIncomingIntent(intent)
+        lastCrashLog = runCatching { CrashRecorder.getLastCrash(this) }.getOrNull()
+        runCatching { handleIncomingIntent(intent) }
         refreshNfcStatus()
 
         setContent {
@@ -86,7 +88,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIncomingIntent(intent)
+        runCatching { handleIncomingIntent(intent) }
     }
 
     override fun onResume() {
@@ -106,11 +108,14 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshNfcStatus() {
         val adapter = nfcAdapter
-        val hasHce = packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)
+        val hasHce = runCatching {
+            packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)
+        }.getOrDefault(false)
+        val enabled = runCatching { adapter?.isEnabled == true }.getOrDefault(false)
         nfcStatus = when {
             adapter == null -> NfcHardwareStatus.NO_NFC
             !hasHce -> NfcHardwareStatus.NO_HCE
-            !adapter.isEnabled -> NfcHardwareStatus.DISABLED
+            !enabled -> NfcHardwareStatus.DISABLED
             else -> NfcHardwareStatus.READY
         }
     }
@@ -319,6 +324,12 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         monitor = monitorState,
                         apduLogs = apduLogs,
+                        updateController = app.updateController,
+                        lastCrashLog = lastCrashLog,
+                        onClearCrashLog = {
+                            CrashRecorder.clear(this@MainActivity)
+                            lastCrashLog = null
+                        },
                         onApplyLanHost = { host -> app.gatewaySettings.setLanHost(host, switchToLan = true) },
                         onSaveUpdateConfig = { repo, mirror ->
                             app.gatewaySettings.setUpdateConfig(repo, mirror)

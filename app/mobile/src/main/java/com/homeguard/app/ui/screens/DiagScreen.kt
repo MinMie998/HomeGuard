@@ -27,10 +27,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,35 +51,17 @@ import com.homeguard.app.ui.components.StatusPill
 import com.homeguard.app.ui.theme.LabColors
 import com.homeguard.app.ui.theme.MonoStyle
 import com.homeguard.app.update.AppUpdater
-import com.homeguard.app.update.InstallLaunchResult
-import com.homeguard.app.update.ReleaseInfo
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
-
-private sealed class UpdateUiState {
-    data object Idle : UpdateUiState()
-    data object Checking : UpdateUiState()
-    data class UpToDate(val latestTag: String) : UpdateUiState()
-    data class Available(val release: ReleaseInfo) : UpdateUiState()
-    data class Downloading(
-        val release: ReleaseInfo,
-        val progress: Float,
-        val downloadedBytes: Long,
-        val totalBytes: Long,
-        val bytesPerSecond: Long = 0L,
-        val threadsUsed: Int = 1
-    ) : UpdateUiState()
-    data class ReadyToInstall(val release: ReleaseInfo, val apkFile: File, val hint: String? = null) : UpdateUiState()
-    data class Error(val message: String) : UpdateUiState()
-}
+import com.homeguard.app.update.UpdateController
+import com.homeguard.app.update.UpdateUiState
 
 @Composable
 fun DiagScreen(
     settings: GatewaySettings,
     monitor: MonitorUiState,
     apduLogs: List<ApduLogEntry>,
+    updateController: UpdateController,
+    lastCrashLog: String?,
+    onClearCrashLog: () -> Unit,
     onApplyLanHost: (String) -> Unit,
     onSaveUpdateConfig: (repo: String, mirror: String) -> Unit,
     onOpenSetupPortal: () -> Unit,
@@ -88,13 +70,12 @@ fun DiagScreen(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
 
     var ipInput by remember(settings.lanHost) { mutableStateOf(settings.lanHost) }
     var repoInput by remember(settings.updateRepo) { mutableStateOf(settings.updateRepo) }
     var mirrorInput by remember(settings.updateMirrorPrefix) { mutableStateOf(settings.updateMirrorPrefix) }
-    var updateState by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
-    var cacheBytes by remember { mutableStateOf(AppUpdater.getUpdateCacheSizeBytes(context)) }
+    val updateState by updateController.state.collectAsState()
+    val cacheBytes by updateController.cacheBytes.collectAsState()
     var copiedNotice by remember { mutableStateOf(false) }
 
     Column(
@@ -230,24 +211,7 @@ fun DiagScreen(
                 Button(
                     onClick = {
                         onSaveUpdateConfig(repoInput, mirrorInput)
-                        updateState = UpdateUiState.Checking
-                        scope.launch {
-                            val res = withContext(Dispatchers.IO) {
-                                runCatching { AppUpdater.fetchLatestRelease(repoInput, mirrorInput) }
-                            }
-                            updateState = res.fold(
-                                onSuccess = { release ->
-                                    if (AppUpdater.isNewerVersion(release.tagName, BuildConfig.VERSION_NAME)) {
-                                        UpdateUiState.Available(release)
-                                    } else {
-                                        UpdateUiState.UpToDate(release.tagName)
-                                    }
-                                },
-                                onFailure = { err ->
-                                    UpdateUiState.Error(err.message ?: "网络请求失败")
-                                }
-                            )
-                        }
+                        updateController.checkUpdate(repoInput, mirrorInput)
                     },
                     enabled = updateState !is UpdateUiState.Checking && updateState !is UpdateUiState.Downloading,
                     modifier = Modifier.weight(1f),
@@ -264,42 +228,8 @@ fun DiagScreen(
                     val release = (updateState as UpdateUiState.Available).release
                     Button(
                         onClick = {
-                            val url = release.apkDownloadUrl
-                            if (url.isNullOrBlank()) {
-                                updateState = UpdateUiState.Error("最新 Release (${release.tagName}) 未附带 .apk 安装包")
-                                return@Button
-                            }
                             onSaveUpdateConfig(repoInput, mirrorInput)
-                            updateState = UpdateUiState.Downloading(release, 0f, 0L, release.apkSizeBytes)
-                            scope.launch {
-                                val dest = AppUpdater.getUpdateApkFile(
-                                    context,
-                                    release.apkName ?: "HomeGuard-${release.versionClean}.apk"
-                                )
-                                val dl = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        AppUpdater.downloadApk(url, mirrorInput, dest) { p ->
-                                            scope.launch(Dispatchers.Main) {
-                                                if (updateState is UpdateUiState.Downloading) {
-                                                    updateState = UpdateUiState.Downloading(
-                                                        release = release,
-                                                        progress = p.progress,
-                                                        downloadedBytes = p.downloadedBytes,
-                                                        totalBytes = p.totalBytes,
-                                                        bytesPerSecond = p.bytesPerSecond,
-                                                        threadsUsed = p.threadsUsed
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                updateState = dl.fold(
-                                    onSuccess = { file -> UpdateUiState.ReadyToInstall(release, file) },
-                                    onFailure = { err -> UpdateUiState.Error(err.message ?: "下载失败") }
-                                )
-                                cacheBytes = AppUpdater.getUpdateCacheSizeBytes(context)
-                            }
+                            updateController.startDownload(release, mirrorInput)
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp),
@@ -390,19 +320,7 @@ fun DiagScreen(
                 is UpdateUiState.ReadyToInstall -> {
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
-                        onClick = {
-                            when (AppUpdater.installApk(context, st.apkFile)) {
-                                InstallLaunchResult.LAUNCHED_INSTALLER -> {
-                                    updateState = st.copy(hint = "已唤起系统安装器，请按提示完成升级。")
-                                }
-                                InstallLaunchResult.NEED_UNKNOWN_SOURCES_PERMISSION -> {
-                                    updateState = st.copy(hint = "已跳转授权页：请允许 HomeGuard 安装未知应用后，返回再点「立即安装」。")
-                                }
-                                InstallLaunchResult.FILE_MISSING -> {
-                                    updateState = UpdateUiState.Error("安装包文件不存在，请重新下载。")
-                                }
-                            }
-                        },
+                        onClick = { updateController.triggerInstall(context) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = LabColors.Emerald)
@@ -448,13 +366,7 @@ fun DiagScreen(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = LabColors.Vermilion,
-                        modifier = Modifier.clickable {
-                            AppUpdater.cleanupAllCachedApks(context)
-                            cacheBytes = AppUpdater.getUpdateCacheSizeBytes(context)
-                            if (updateState is UpdateUiState.ReadyToInstall) {
-                                updateState = UpdateUiState.Idle
-                            }
-                        }
+                        modifier = Modifier.clickable { updateController.clearCache() }
                     )
                 }
             }
@@ -474,8 +386,10 @@ fun DiagScreen(
                         modifier = Modifier.clickable {
                             val text = onExportLogs()
                             if (text.isNotEmpty()) {
-                                clipboard.setText(AnnotatedString(text))
-                                copiedNotice = true
+                                runCatching {
+                                    clipboard.setText(AnnotatedString(text))
+                                    copiedNotice = true
+                                }
                             }
                         }
                     )
@@ -570,6 +484,44 @@ fun DiagScreen(
                     text = "最新帧 seq #${lf.sequence} · STM32 uptime ${lf.uptimeMs} ms · age ${lf.ageMs} ms",
                     style = MonoStyle.copy(fontSize = 11.sp),
                     color = LabColors.InkSecondary
+                )
+            }
+        }
+
+        if (!lastCrashLog.isNullOrBlank()) {
+            LabPanel(
+                title = "上次异常退出记录",
+                subtitle = "便于定位机型兼容或闪退原因",
+                trailing = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "复制堆栈",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = LabColors.Cobalt,
+                            modifier = Modifier.clickable {
+                                runCatching { clipboard.setText(AnnotatedString(lastCrashLog)) }
+                            }
+                        )
+                        Text(
+                            text = "清除",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = LabColors.Vermilion,
+                            modifier = Modifier.clickable(onClick = onClearCrashLog)
+                        )
+                    }
+                }
+            ) {
+                Text(
+                    text = lastCrashLog,
+                    style = MonoStyle.copy(fontSize = 10.sp),
+                    color = LabColors.Vermilion,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(LabColors.VermilionSoft)
+                        .padding(8.dp)
                 )
             }
         }

@@ -6,6 +6,7 @@ import com.homeguard.app.network.GatewaySettingsRepository
 import com.homeguard.app.nfc.ApduLogBus
 import com.homeguard.app.nfc.CardRepository
 import com.homeguard.app.update.AppUpdater
+import com.homeguard.app.update.UpdateController
 
 class HomeGuardApplication : Application() {
     lateinit var cardRepository: CardRepository
@@ -16,15 +17,22 @@ class HomeGuardApplication : Application() {
         private set
     lateinit var gatewayPoller: GatewayPoller
         private set
+    lateinit var updateController: UpdateController
+        private set
 
     override fun onCreate() {
         super.onCreate()
+        CrashRecorder.install(this)
         cardRepository = CardRepository(this)
         apduLogBus = ApduLogBus()
         gatewaySettings = GatewaySettingsRepository(this, BuildConfig.GITHUB_REPO)
         gatewayPoller = GatewayPoller(gatewaySettings)
+        updateController = UpdateController(this)
         Thread {
-            runCatching { AppUpdater.cleanupObsoleteApks(this, BuildConfig.VERSION_NAME) }
+            runCatching {
+                AppUpdater.cleanupObsoleteApks(this, BuildConfig.VERSION_NAME)
+                updateController.refreshCacheSize()
+            }
         }.start()
     }
 }

@@ -95,8 +95,11 @@ fun CardsScreen(
     var pulseActive by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeIndex, cards.size) {
-        if (cards.isNotEmpty() && pagerState.currentPage != activeIndex && !pagerState.isScrollInProgress) {
-            pagerState.animateScrollToPage(activeIndex.coerceIn(0, cards.lastIndex))
+        if (cards.isNotEmpty()) {
+            val target = activeIndex.coerceIn(0, cards.lastIndex)
+            if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
+                runCatching { pagerState.animateScrollToPage(target) }
+            }
         }
     }
 
@@ -179,14 +182,16 @@ fun CardsScreen(
                 pageSpacing = 12.dp,
                 modifier = Modifier.fillMaxWidth()
             ) { page ->
-                val card = cards[page]
+                val card = cards.getOrNull(page) ?: return@HorizontalPager
                 val isSelected = card.id == activeCard?.id
                 AluminumAccessCard(
                     card = card,
                     isSelected = isSelected,
                     isPulsing = isSelected && pulseActive,
                     onClick = {
-                        scope.launch { pagerState.animateScrollToPage(page) }
+                        if (page in cards.indices) {
+                            scope.launch { runCatching { pagerState.animateScrollToPage(page) } }
+                        }
                     }
                 )
             }
@@ -197,7 +202,7 @@ fun CardsScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                cards.forEachIndexed { idx, card ->
+                cards.forEachIndexed { idx, _ ->
                     val selected = idx == pagerState.currentPage
                     Box(
                         modifier = Modifier
@@ -207,7 +212,9 @@ fun CardsScreen(
                             .clip(CircleShape)
                             .background(if (selected) LabColors.InkPrimary else LabColors.Hairline)
                             .clickable {
-                                scope.launch { pagerState.animateScrollToPage(idx) }
+                                if (idx in cards.indices) {
+                                    scope.launch { runCatching { pagerState.animateScrollToPage(idx) } }
+                                }
                             }
                     )
                 }
