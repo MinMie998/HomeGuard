@@ -22,16 +22,53 @@ cd D:\.workspace\HomeGuard\app
 
 ---
 
-## 应用内更新（GitHub Releases）发布步骤
+## 应用内更新（GitHub Releases 自动打包签名）
 
-App 的「联调 → 应用内更新」默认请求：
-`GET https://api.github.com/repos/MinMie998/HomeGuard/releases/latest`
+仓库已配置两条 GitHub Actions 工作流：
+- `.github/workflows/android-ci.yml`：每次推送到 `main` 修改 `app/` 时自动跑单元测试并打包 Debug APK。
+- `.github/workflows/android-release.yml`：云端自动跑单测、用你的固定签名密钥编译并签名 Release APK，然后自动发布到 GitHub Releases（附带 `HomeGuard-v<版本号>.apk` 和 `SHA256SUMS.txt`）。
 
-发布新版本供手机端一键升级：
-1. 在 `app/mobile/build.gradle.kts` 中递增 `versionCode` 和 `versionName`（例如改为 `2` 和 `"1.0.1"`）。
-2. 使用**与上一版相同的签名密钥**构建 APK（同一台电脑本地构建 Debug 包默认复用 `~/.android/debug.keystore`，签名一致可直接覆盖升级；若正式发布建议使用固定 Release Keystore）。
-3. 在 GitHub 仓库创建新 Release（Tag 例如 `app-v1.0.1`），把生成的 `.apk` 文件作为 Release Asset 上传并发布。
-4. 手机端在「联调」页点击 **检查新版本 → 下载 → 立即安装**（国内网络如直连慢，可在「可选下载加速前缀」中填写常用 GitHub 代理前缀）。
+App 的「联调 → 应用内更新」默认请求 `https://api.github.com/repos/MinMie998/HomeGuard/releases/latest`，无需电脑在手即可直接检测并更新。
+
+### 第一步：一次性生成签名密钥并填入 GitHub Secrets
+
+为了保证后续每版 APK 都能直接**应用内覆盖升级**，需要在本地生成一把固定签名密钥（`.jks` 文件千万不要提交到 Git 仓库），并在 GitHub 配置 4 个 Secrets：
+
+1. 在 PowerShell 执行以下命令生成密钥并复制 Base64（把 `你的密钥库密码` 换成你自己记住的密码）：
+```powershell
+keytool -genkeypair -v `
+  -keystore "$env:USERPROFILE\.android\homeguard-release.jks" `
+  -alias homeguard `
+  -keyalg RSA -keysize 2048 -validity 10000 `
+  -storepass "你的密钥库密码" -keypass "你的密钥库密码" `
+  -dname "CN=HomeGuard, OU=Embedded, O=CourseProject, L=China, ST=China, C=CN"
+
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\homeguard-release.jks")) | Set-Clipboard
+Write-Host "Base64 已复制到剪贴板，请直接粘贴到 ANDROID_KEYSTORE_BASE64"
+```
+
+2. 打开 GitHub 仓库页面：**Settings → Secrets and variables → Actions → New repository secret**，添加以下 4 个 Secrets：
+
+| Secret 名称 | 填写内容 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | 刚才剪贴板里的 Base64 字符串 |
+| `ANDROID_KEYSTORE_PASSWORD` | 上面设置的 `storepass` 密码 |
+| `ANDROID_KEY_ALIAS` | `homeguard` |
+| `ANDROID_KEY_PASSWORD` | 上面设置的 `keypass` 密码 |
+
+### 第二步：两种方式一键云端发版
+
+* **方式 A（最省事 · GitHub 网页点一下）**：打开仓库 **Actions → Android Signed Release → Run workflow**，输入版本号（如 `1.0.1`）和可选更新说明即可，约 2 分钟后 Releases 页面就会自动多出带签名的 `HomeGuard-v1.0.1.apk`。
+* **方式 B（本地打 Tag 推送）**：
+  ```powershell
+  git tag app-v1.0.1
+  git push origin app-v1.0.1
+  ```
+  工作流会自动计算单调递增的 `versionCode`（`1.0.1` → `10001`）并完成签名与发布。
+
+### 首次切换签名的说明
+
+如果你手机里当前装的是第一次本地编出的 `mobile-debug.apk`（Debug 签名），在安装云端 **第一版 Release 签名 APK**（例如 `v1.0.1`）前，请先卸载手机上的旧 Debug 版一次；从第一版 Release 签名版开始，以后每一次发新版本都可以直接在手机 App 内「检查新版本 → 下载 → 一键覆盖升级」（如果国内下载慢，可在「可选下载加速前缀」中填写常用 GitHub 代理前缀）。
 
 ---
 

@@ -3,6 +3,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val ciVersionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.0"
+val ciVersionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
+
+val keystoreFilePath = System.getenv("HOMEGUARD_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+val keystoreFile = keystoreFilePath?.let { file(it) }?.takeIf { it.exists() }
+val hasReleaseSigning = keystoreFile != null
+
 android {
     namespace = "com.homeguard.app"
     compileSdk = 36
@@ -11,11 +18,22 @@ android {
         applicationId = "com.homeguard.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = ciVersionCode
+        versionName = ciVersionName
 
         buildConfigField("String", "GITHUB_REPO", "\"MinMie998/HomeGuard\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = keystoreFile
+                storePassword = System.getenv("HOMEGUARD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("HOMEGUARD_KEY_ALIAS")
+                keyPassword = System.getenv("HOMEGUARD_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -25,6 +43,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

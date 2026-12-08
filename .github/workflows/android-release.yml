@@ -1,0 +1,171 @@
+name: Android Signed Release
+
+on:
+  push:
+    tags:
+      - "app-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本号（如 1.0.1，不含 app-v 前缀）"
+        required: true
+        type: string
+      release_notes:
+        description: "更新说明（留空则自动生成变更记录）"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-signed-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version and monotonic versionCode
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            RAW="${{ github.event.inputs.version }}"
+            RAW="${RAW#app-v}"
+            RAW="${RAW#v}"
+            TAG="app-v${RAW}"
+            VERSION="$RAW"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#app-v}"
+            VERSION="${VERSION#v}"
+          fi
+
+          if [[ ! "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Invalid version '$VERSION'. Expected MAJOR.MINOR.PATCH (e.g. 1.0.1)."
+            exit 1
+          fi
+
+          MAJOR="${BASH_REMATCH[1]}"
+          MINOR="${BASH_REMATCH[2]}"
+          PATCH="${BASH_REMATCH[3]}"
+          VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          if (( VERSION_CODE <= 1 )); then
+            VERSION_CODE=10001
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "Resolved release: tag=$TAG version=$VERSION versionCode=$VERSION_CODE"
+
+      - name: Validate signing Secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PWD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PWD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          missing=()
+          [[ -z "$KEYSTORE_B64" ]] && missing+=("ANDROID_KEYSTORE_BASE64")
+          [[ -z "$KEYSTORE_PWD" ]] && missing+=("ANDROID_KEYSTORE_PASSWORD")
+          [[ -z "$KEY_ALIAS" ]] && missing+=("ANDROID_KEY_ALIAS")
+          [[ -z "$KEY_PWD" ]] && missing+=("ANDROID_KEY_PASSWORD")
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Missing required GitHub Actions secrets: ${missing[*]}. See app/README.md for setup instructions."
+            exit 1
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        working-directory: app
+        run: |
+          chmod +x gradlew
+          ./gradlew :mobile:testDebugUnitTest --no-daemon
+
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/homeguard-release.jks"
+          test -s "$RUNNER_TEMP/homeguard-release.jks"
+
+      - name: Build signed Release APK
+        working-directory: app
+        env:
+          HOMEGUARD_KEYSTORE_FILE: ${{ runner.temp }}/homeguard-release.jks
+          HOMEGUARD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HOMEGUARD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          HOMEGUARD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew :mobile:assembleRelease --no-daemon \
+            -PappVersionName="${{ steps.ver.outputs.version }}" \
+            -PappVersionCode="${{ steps.ver.outputs.version_code }}"
+
+      - name: Verify APK signature and prepare release assets
+        shell: bash
+        run: |
+          APK_SRC="app/mobile/build/outputs/apk/release/mobile-release.apk"
+          test -f "$APK_SRC"
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          if [[ -n "$APKSIGNER" ]]; then
+            "$APKSIGNER" verify --print-certs "$APK_SRC"
+          else
+            echo "::warning::apksigner not found under ANDROID_HOME/build-tools"
+          fi
+
+          APK_OUT="$RUNNER_TEMP/HomeGuard-v${{ steps.ver.outputs.version }}.apk"
+          cp "$APK_SRC" "$APK_OUT"
+          (cd "$RUNNER_TEMP" && sha256sum "HomeGuard-v${{ steps.ver.outputs.version }}.apk" > SHA256SUMS.txt)
+          cat "$RUNNER_TEMP/SHA256SUMS.txt"
+
+      - name: Clean up temporary keystore
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/homeguard-release.jks"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          NOTES: ${{ github.event.inputs.release_notes }}
+        shell: bash
+        run: |
+          APK_OUT="$RUNNER_TEMP/HomeGuard-v${VERSION}.apk"
+          SUM_OUT="$RUNNER_TEMP/SHA256SUMS.txt"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_OUT" "$SUM_OUT" --clobber
+            gh release edit "$TAG" --title "HomeGuard Mobile v${VERSION}" --latest
+          else
+            if [[ -n "$NOTES" ]]; then
+              gh release create "$TAG" "$APK_OUT" "$SUM_OUT" \
+                --target "${{ github.sha }}" \
+                --title "HomeGuard Mobile v${VERSION}" \
+                --notes "$NOTES" \
+                --latest
+            else
+              gh release create "$TAG" "$APK_OUT" "$SUM_OUT" \
+                --target "${{ github.sha }}" \
+                --title "HomeGuard Mobile v${VERSION}" \
+                --generate-notes \
+                --latest
+            fi
+          fi
