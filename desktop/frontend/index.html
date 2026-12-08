@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HOMEGUARD F429 · 精密安防遥测工作台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme-state="standby">
+  <div class="console-chassis">
+    <!-- 顶部 48px 精密仪表头 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+              <circle cx="12" cy="12" r="3.5" />
+              <path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3" />
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <span class="brand-title">HOMEGUARD F429</span>
+            <span class="brand-sub">SECURITY TELEMETRY INSTRUMENT</span>
+          </div>
+        </div>
+
+        <div class="telemetry-meta">
+          <span id="conn-dot" class="live-dot"></span>
+          <span id="conn-label" class="meta-text">沙盒仿真</span>
+          <span class="meta-div">/</span>
+          <span id="fps-badge" class="mono meta-text">60 FPS</span>
+          <span id="hb-dot" class="hb-led" title="数据帧心跳"></span>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div id="global-status-pill" class="global-pill">
+          <span class="pill-indicator"></span>
+          <span id="global-status-title" class="pill-title">安全布防中</span>
+          <span class="pill-sep">·</span>
+          <span id="global-status-sub" class="pill-sub">全传感器在线监测 · 门禁闭锁正常</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-auto-demo" class="tb-btn" type="button" title="自动轮播安防六大演示场景">
+          <span class="tb-dot"></span>
+          <span>自动演示</span>
+        </button>
+        <button id="btn-sound" class="tb-btn" type="button" title="开启或静音合成提示音">
+          <span>音效: 关</span>
+        </button>
+        <button id="btn-fullscreen" class="tb-btn" type="button" title="全屏演示">
+          <span>全屏</span>
+        </button>
+        <button id="btn-drawer" class="tb-btn tb-btn-primary" type="button" title="打开通信与手工注入控制台">
+          <span>控制台</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 三栏发丝线精密工作台 -->
+    <main class="workspace-grid">
+      <!-- 左栏：276px 传感器参数与门禁判别 -->
+      <aside class="rail-left">
+        <!-- 区块 1：HC-SR04 超声波测距 -->
+        <section class="rail-section sec-range">
+          <div class="sec-head">
+            <span class="sec-label">HC-SR04 · 超声波测距</span>
+            <span id="range-badge" class="status-chip is-ok">回波正常</span>
+          </div>
+
+          <div class="hero-metric">
+            <div class="hero-num-wrap">
+              <span id="dist-value" class="mono hero-num">--.-</span>
+              <span class="hero-unit">cm</span>
+            </div>
+            <div class="hero-limit">
+              <span class="micro-key">ALARM LIMIT</span>
+              <span id="range-thresh-label" class="mono micro-val">≤ 30.0 cm</span>
+            </div>
+          </div>
+
+          <div class="ruler-wrap" aria-label="测距游标尺">
+            <div class="ruler-track">
+              <div id="dist-bar-fill" class="ruler-fill"></div>
+              <div id="dist-threshold-mark" class="ruler-mark" title="警戒阈值">
+                <span>30</span>
+              </div>
+            </div>
+            <div class="ruler-ticks mono">
+              <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+            </div>
+          </div>
+
+          <div class="chart-box-sm">
+            <canvas id="chart-distance"></canvas>
+          </div>
+        </section>
+
+        <!-- 区块 2：HC-SR501 双因子防误报判别 -->
+        <section class="rail-section sec-fusion">
+          <div class="sec-head">
+            <span class="sec-label">HC-SR501 · 红外人体判别</span>
+            <span id="pir-badge" class="status-chip is-idle">待机静默</span>
+          </div>
+
+          <div class="annunciator-stack">
+            <div id="gate-row-dist" class="ann-row">
+              <div class="ann-left">
+                <span class="ann-led"></span>
+                <span class="ann-name">CH1 · 近距越限判定</span>
+              </div>
+              <span id="gate-val-dist" class="mono ann-state">SAFE</span>
+            </div>
+
+            <div id="gate-row-pir" class="ann-row">
+              <div class="ann-left">
+                <span class="ann-led"></span>
+                <span class="ann-name">CH2 · 人体红外热源</span>
+              </div>
+              <span id="gate-val-pir" class="mono ann-state">IDLE</span>
+            </div>
+          </div>
+
+          <div id="fusion-verdict" class="verdict-strip">
+            双通道静默 · 门前防区安全
+          </div>
+        </section>
+
+        <!-- 区块 3：RFID 射频门禁 -->
+        <section class="rail-section sec-rfid">
+          <div class="sec-head">
+            <span class="sec-label">RFID · 射频门禁</span>
+            <span class="micro-code mono">SPI4 13.56M</span>
+          </div>
+
+          <div id="rfid-card" class="keycard-face" data-rfid-state="idle">
+            <div class="keycard-top">
+              <svg class="nfc-emblem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M8.5 16.5a6.5 6.5 0 0 1 0-9" />
+                <path d="M11.8 14.5a3.5 3.5 0 0 1 0-5" />
+                <circle cx="15.5" cy="12" r="1.4" fill="currentColor" />
+              </svg>
+              <span id="rfid-status-stamp" class="keycard-stamp">待刷卡</span>
+            </div>
+            <div class="keycard-bottom">
+              <div class="kc-col">
+                <span class="micro-key">UID</span>
+                <span id="rfid-uid" class="mono kc-uid">-- -- -- --</span>
+              </div>
+              <div class="kc-col kc-right">
+                <span class="micro-key">CREDENTIAL</span>
+                <span id="rfid-owner" class="kc-owner">未感应卡片</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="disarm-meter">
+            <div class="disarm-meta">
+              <span>临时屏蔽倒计时</span>
+              <span id="disarm-time-text" class="mono">0.0 s</span>
+            </div>
+            <div class="disarm-track">
+              <div id="disarm-bar-fill" class="disarm-fill"></div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- 中央主角栏：占约 60% 面积 -->
+      <section class="stage-center">
+        <!-- 主视口：2.5D 等轴测工程门廊雷达 -->
+        <div id="radar-stage" class="radar-stage">
+          <canvas id="canvas-radar"></canvas>
+
+          <!-- 工程图角标十字准星 -->
+          <span class="reg-cross tl" aria-hidden="true"></span>
+          <span class="reg-cross tr" aria-hidden="true"></span>
+          <span class="reg-cross bl" aria-hidden="true"></span>
+          <span class="reg-cross br" aria-hidden="true"></span>
+
+          <div class="stage-hud-tl">
+            <span class="stage-title">PORCH LIDAR & DOOR KINEMATICS</span>
+            <span id="door-state-badge" class="door-pill is-closed">DOOR LOCKED · +0.0°</span>
+          </div>
+
+          <div class="stage-hud-tr">
+            <div class="seg-ctrl" role="group" aria-label="雷达量程">
+              <button class="seg-item active" type="button" data-radar-range="100">1m</button>
+              <button class="seg-item" type="button" data-radar-range="200">2m</button>
+              <button class="seg-item" type="button" data-radar-range="400">4m</button>
+            </div>
+            <button id="btn-toggle-guides" class="hud-chip-btn active" type="button">辅助线</button>
+          </div>
+
+          <!-- 悬浮快捷场景胶囊 Dock -->
+          <div class="floating-dock-wrap">
+            <div id="demo-caption" class="demo-caption hidden"></div>
+            <div id="scenario-dock" class="floating-dock">
+              <div class="dock-buttons" role="group" aria-label="安防场景演练">
+                <button class="dock-btn active" type="button" data-scenario="standby">待机</button>
+                <button class="dock-btn" type="button" data-scenario="package">快递过滤</button>
+                <button class="dock-btn" type="button" data-scenario="intruder">人员入侵</button>
+                <button class="dock-btn" type="button" data-scenario="rfid_ok">刷卡消警</button>
+                <button class="dock-btn" type="button" data-scenario="legal_open">合法开门</button>
+                <button class="dock-btn dock-danger" type="button" data-scenario="forced_entry">非法破门</button>
+                <span class="dock-sep"></span>
+                <button class="dock-btn" type="button" data-scenario="reset">复位</button>
+              </div>
+              <button id="btn-toggle-dock" class="dock-collapse" type="button" title="折叠/展开演示栏">
+                收起
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 底部紧凑事件时间轴 -->
+        <section id="event-panel" class="event-strip">
+          <div class="event-head">
+            <div class="event-title-wrap">
+              <span class="sec-label">EVENT LOG · 实时安防事件流</span>
+            </div>
+            <div class="event-actions">
+              <div class="seg-ctrl" role="group" aria-label="事件筛选">
+                <button class="seg-item active" type="button" data-event-filter="all">全部</button>
+                <button class="seg-item" type="button" data-event-filter="alarm">告警</button>
+                <button class="seg-item" type="button" data-event-filter="rfid">门禁</button>
+              </div>
+              <button id="btn-clear-events" class="hud-chip-btn" type="button">清空</button>
+            </div>
+          </div>
+          <div id="event-list" class="event-list" role="log" aria-live="polite"></div>
+        </section>
+      </section>
+
+      <!-- 右栏：296px 宽大 3D IMU 工作室 + 示波器 + 硬件外设 -->
+      <aside class="rail-right">
+        <!-- 区块 4：高挑宽阔的 3D IMU 门轴姿态舱 -->
+        <section class="rail-section sec-imu">
+          <div class="sec-head">
+            <span class="sec-label">MPU6050 · 3D 门轴姿态</span>
+            <div class="sec-head-actions">
+              <span id="imu-motion-badge" class="status-chip is-ok">STILL</span>
+              <button id="btn-imu-zero" class="mini-lab-btn" type="button">归零</button>
+            </div>
+          </div>
+
+          <div class="imu-studio-box">
+            <canvas id="canvas-imu3d" title="按住拖拽旋转视角，双击复位"></canvas>
+            <span class="studio-hint mono">DRAG ORBIT · DBLCLICK RESET</span>
+          </div>
+
+          <div class="imu-readout-strip">
+            <div class="imu-cell">
+              <span class="micro-key">ROLL</span>
+              <span id="imu-roll" class="mono imu-deg">+0.0°</span>
+            </div>
+            <div class="imu-cell">
+              <span class="micro-key">PITCH</span>
+              <span id="imu-pitch" class="mono imu-deg">+0.0°</span>
+            </div>
+            <div class="imu-cell imu-cell-main">
+              <span class="micro-key">TURN 开门角</span>
+              <span id="imu-turn" class="mono imu-deg">+0.0°</span>
+            </div>
+          </div>
+
+          <div class="cal-strip">
+            <span class="micro-key">BIAS CAL</span>
+            <div class="cal-track">
+              <div id="imu-cal-fill" class="cal-fill"></div>
+            </div>
+            <span id="imu-cal-text" class="mono cal-pct">100%</span>
+          </div>
+        </section>
+
+        <!-- 区块 5：高频示波器 -->
+        <section class="rail-section sec-scope">
+          <div class="sec-head">
+            <span class="sec-label">REALTIME SCOPE · 示波器</span>
+            <div class="seg-ctrl" role="group" aria-label="示波器通道">
+              <button class="seg-item active" type="button" data-scope-tab="turn">转角</button>
+              <button class="seg-item" type="button" data-scope-tab="accel">加速度</button>
+              <button class="seg-item" type="button" data-scope-tab="gyro">角速度</button>
+            </div>
+          </div>
+          <div id="scope-legend" class="scope-legend"></div>
+          <div class="scope-box">
+            <canvas id="canvas-scope"></canvas>
+          </div>
+        </section>
+
+        <!-- 区块 6：硬件状态灯与精密阈值微调 -->
+        <section class="rail-section sec-hw">
+          <div class="sec-head">
+            <span class="sec-label">HARDWARE IO · 外设与阈值</span>
+            <span class="micro-code mono">EXT READY</span>
+          </div>
+
+          <div class="hw-bezel-row">
+            <div id="hw-led-red" class="hw-bezel">
+              <span class="bezel-dot dot-red"></span>
+              <div class="bezel-copy">
+                <strong>LED4 红</strong>
+                <span class="mono">OFF</span>
+              </div>
+            </div>
+            <div id="hw-led-green" class="hw-bezel is-active">
+              <span class="bezel-dot dot-green"></span>
+              <div class="bezel-copy">
+                <strong>LED3 绿</strong>
+                <span class="mono">ON</span>
+              </div>
+            </div>
+            <div id="hw-buzzer" class="hw-bezel">
+              <span class="bezel-dot dot-amber"></span>
+              <div class="bezel-copy">
+                <strong>蜂鸣器</strong>
+                <span class="mono">MUTE</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="machined-sliders">
+            <label class="m-slider-row">
+              <div class="m-slider-head">
+                <span>测距阈值</span>
+                <strong id="val-dist-thresh" class="mono">30 cm</strong>
+              </div>
+              <input id="slider-dist-thresh" class="lab-range" type="range" min="10" max="60" step="1" value="30" />
+            </label>
+            <label class="m-slider-row">
+              <div class="m-slider-head">
+                <span>破门阈值</span>
+                <strong id="val-door-thresh" class="mono">15°</strong>
+              </div>
+              <input id="slider-door-thresh" class="lab-range" type="range" min="5" max="45" step="1" value="15" />
+            </label>
+          </div>
+
+          <div class="ext-footer mono">
+            <span>EXT SLOT: WiFi 遥测 / 语音控制接口预留</span>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 右侧滑出控制台抽屉 -->
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+  <aside id="control-drawer" class="control-drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <h3>通信接口与传感器沙盒</h3>
+        <p>视图层独立解耦 · 预留二进制通信入口</p>
+      </div>
+      <button id="btn-close-drawer" class="tb-btn" type="button">关闭</button>
+    </div>
+
+    <div class="drawer-body">
+      <section class="drawer-block">
+        <div class="drawer-block-head">
+          <h4>数据源接入模式</h4>
+          <span id="diag-source" class="status-chip is-idle">沙盒仿真</span>
+        </div>
+
+        <div class="seg-ctrl drawer-mode-tabs" role="group" aria-label="数据源模式切换">
+          <button id="btn-mode-sandbox" class="seg-item active" type="button">本地沙盒</button>
+          <button id="btn-mode-sse" class="seg-item" type="button">后端 SSE</button>
+          <button id="btn-mode-serial" class="seg-item" type="button">浏览器直连</button>
+        </div>
+
+        <div id="sse-config-box" class="mode-panel hidden">
+          <label class="m-slider-row">
+            <div class="m-slider-head">
+              <span>后端服务地址 (HTTP / SSE)</span>
+            </div>
+            <input id="input-backend-url" class="drawer-input mono" type="text" value="http://127.0.0.1:8787" />
+          </label>
+          <button id="btn-connect-sse" class="tb-btn tb-btn-primary" type="button">
+            连接后端遥测流
+          </button>
+          <p class="drawer-note">
+            启动命令：<code>npm.cmd start -- --demo --origin http://localhost:5173</code>（或换为 <code>--port COMx</code>）
+          </p>
+        </div>
+
+        <div id="serial-config-box" class="mode-panel hidden">
+          <p id="serial-support-note" class="drawer-note"></p>
+          <button id="btn-connect-serial" class="tb-btn tb-btn-primary" type="button">
+            选择串口连接 (115200 8N1)
+          </button>
+        </div>
+
+        <div class="diag-grid mono">
+          <div class="diag-cell">
+            <span class="micro-key">接收帧率</span>
+            <strong id="diag-rate">-- 帧/s</strong>
+          </div>
+          <div class="diag-cell">
+            <span class="micro-key">合法帧</span>
+            <strong id="diag-frames">0</strong>
+          </div>
+          <div class="diag-cell">
+            <span class="micro-key">坏帧 / 丢弃</span>
+            <strong id="diag-bad">0 / 0B</strong>
+          </div>
+          <div class="diag-cell">
+            <span class="micro-key">板卡 / LCD / 触摸</span>
+            <strong id="diag-device">-- / -- / --</strong>
+          </div>
+          <div class="diag-cell diag-wide">
+            <span class="micro-key">触摸校准 X (Left / Right)</span>
+            <strong id="diag-touch-cal">--</strong>
+          </div>
+          <div class="diag-cell diag-wide">
+            <span class="micro-key">IMU 零偏 (mdps)</span>
+            <strong id="diag-imu-bias">--</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="drawer-block">
+        <div class="drawer-block-head">
+          <h4>传感器手工注入</h4>
+          <span id="manual-mode-tag" class="status-chip is-idle">场景模式</span>
+        </div>
+
+        <label class="m-slider-row">
+          <div class="m-slider-head">
+            <span>超声波距离 (HC-SR04)</span>
+            <strong id="sb-dist-val" class="mono">86.0 cm</strong>
+          </div>
+          <input id="sb-dist" class="lab-range" type="range" min="5" max="250" step="0.5" value="86" />
+        </label>
+
+        <label class="m-slider-row">
+          <div class="m-slider-head">
+            <span>门体相对转角 (Turn)</span>
+            <strong id="sb-turn-val" class="mono">+0.0°</strong>
+          </div>
+          <input id="sb-turn" class="lab-range" type="range" min="-75" max="75" step="0.5" value="0" />
+        </label>
+
+        <label class="m-slider-row">
+          <div class="m-slider-head">
+            <span>横滚角 (Roll)</span>
+            <strong id="sb-roll-val" class="mono">+0.0°</strong>
+          </div>
+          <input id="sb-roll" class="lab-range" type="range" min="-45" max="45" step="0.5" value="0" />
+        </label>
+
+        <label class="m-slider-row">
+          <div class="m-slider-head">
+            <span>俯仰角 (Pitch)</span>
+            <strong id="sb-pitch-val" class="mono">+0.0°</strong>
+          </div>
+          <input id="sb-pitch" class="lab-range" type="range" min="-45" max="45" step="0.5" value="0" />
+        </label>
+
+        <label class="drawer-check">
+          <span>HC-SR501 人体红外热源触发</span>
+          <input id="sb-pir" type="checkbox" />
+        </label>
+
+        <div class="drawer-sub">超声波回波状态</div>
+        <div class="drawer-btn-3">
+          <button class="tb-btn active" type="button" data-range-status="valid">正常</button>
+          <button class="tb-btn" type="button" data-range-status="no_echo">无回波</button>
+          <button class="tb-btn" type="button" data-range-status="out_of_range">超量程</button>
+        </div>
+
+        <div class="drawer-sub">事件脉冲触发</div>
+        <div class="drawer-btn-2">
+          <button id="sb-rfid-valid" class="tb-btn" type="button">刷合法卡</button>
+          <button id="sb-rfid-invalid" class="tb-btn" type="button">刷非法卡</button>
+          <button id="sb-imu-recal" class="tb-btn" type="button">IMU 重校准</button>
+          <button id="sb-reset-alarm" class="tb-btn" type="button">复位消警</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <script src="js/store.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/transport.js"></script>
+  <script src="js/radar25d.js"></script>
+  <script src="js/imu3d.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/simulator.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+#ifndef LV_CONF_H
+#define LV_CONF_H
+
+#define LV_COLOR_DEPTH 16
+/* SDRAM 由 LCD_Init 初始化。帧缓冲和 BSP 的备用层位于前 1 MiB。 */
+#define LV_MEM_ADR 0xD0100000U
+#define LV_MEM_SIZE (192U * 1024U)
+#define LV_USE_SDL 0
+#define LV_USE_DEMO_WIDGETS 0
+
+#ifndef HOMEGUARD_PERF_MONITOR
+#define HOMEGUARD_PERF_MONITOR 0
+#endif
+#ifndef HOMEGUARD_MEM_MONITOR
+#define HOMEGUARD_MEM_MONITOR 0
+#endif
+#ifndef HOMEGUARD_SYSMON_OVERLAY
+#define HOMEGUARD_SYSMON_OVERLAY 0
+#endif
+
+#if HOMEGUARD_PERF_MONITOR
+#define LV_USE_OBSERVER 1
+#define LV_USE_SYSMON 1
+#define LV_USE_PERF_MONITOR 1
+#define LV_USE_PERF_MONITOR_POS LV_ALIGN_BOTTOM_RIGHT
+#if HOMEGUARD_MEM_MONITOR
+#define LV_USE_MEM_MONITOR 1
+#define LV_USE_MEM_MONITOR_POS LV_ALIGN_BOTTOM_LEFT
+#else
+#define LV_USE_MEM_MONITOR 0
+#endif
+#else
+#define LV_USE_OBSERVER 0
+#define LV_USE_SYSMON 0
+#define LV_USE_PERF_MONITOR 0
+#define LV_USE_MEM_MONITOR 0
+#endif
+/* 板载界面使用容器、标签、图片和进度条。 */
+#define LV_USE_ANIMIMG 0
+#define LV_USE_ARC 0
+#define LV_USE_BUTTONMATRIX 0
+#define LV_USE_CALENDAR 0
+#define LV_USE_CANVAS 0
+#define LV_USE_CHART 0
+#define LV_USE_CHECKBOX 0
+#define LV_USE_DROPDOWN 0
+#define LV_USE_IMAGEBUTTON 0
+#define LV_USE_KEYBOARD 0
+#define LV_USE_LED 0
+#define LV_USE_LINE 0
+#define LV_USE_LIST 0
+#define LV_USE_MENU 0
+#define LV_USE_MSGBOX 0
+#define LV_USE_ROLLER 0
+#define LV_USE_SCALE 0
+#define LV_USE_SLIDER 0
+#define LV_USE_SPAN 0
+#define LV_USE_SPINBOX 0
+#define LV_USE_SPINNER 0
+#define LV_USE_SWITCH 0
+#define LV_USE_TABLE 0
+#define LV_USE_TABVIEW 0
+#define LV_USE_TEXTAREA 0
+#define LV_USE_TILEVIEW 0
+#define LV_USE_WIN 0
+#define LV_FONT_MONTSERRAT_10 1
+#define LV_FONT_MONTSERRAT_12 1
+#define LV_FONT_MONTSERRAT_14 1
+#define LV_FONT_MONTSERRAT_16 1
+#define LV_FONT_MONTSERRAT_18 1
+#define LV_FONT_MONTSERRAT_22 1
+
+#endif
+

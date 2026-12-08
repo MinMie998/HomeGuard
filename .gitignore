@@ -1,0 +1,41 @@
+# 本机依赖与构建目录
+**/node_modules/
+**/dist/
+**/build/
+**/deps/
+**/Objects/
+**/Listings/
+**/RTE/
+**/__pycache__/
+*.pyc
+*.log
+*.uvguix.*
+*.axf
+*.elf
+*.hex
+*.map
+*.hg4
+
+# 从原厂固件包导入
+/stm32/Libraries/
+/stm32/Utilities/
+
+# LVGL 随仓库保留运行和构建所需文件
+/stm32/Projects/HomeGuard_F429/PcSimulator/upstream/lvgl/.devcontainer/
+/stm32/Projects/HomeGuard_F429/PcSimulator/upstream/lvgl/.github/
+/stm32/Projects/HomeGuard_F429/PcSimulator/upstream/lvgl/docs/
+/stm32/Projects/HomeGuard_F429/PcSimulator/upstream/lvgl/tests/
+/stm32/Projects/HomeGuard_F429/PcSimulator/upstream/lvgl/env_support/cmsis-pack/
+.local-upstream-git-link
+
+# 本机配置与凭据
+**/sdkconfig
+**/sdkconfig.old
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/stm32/Projects/HomeGuard_F429/PcSimulator/upstream/lvgl/examples/
+/stm32/Projects/HomeGuard_F429/PcSimulator/upstream/lvgl/scripts/
+/stm32/Projects/HomeGuard_F429/PcSimulator/upstream/lvgl/src/libs/freetype/arial.ttf

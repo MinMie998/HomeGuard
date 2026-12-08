@@ -1,0 +1,25 @@
+menu "HomeGuard STM32 OTA gateway"
+
+config HG_WIFI_SSID
+    string "2.4 GHz Wi-Fi SSID"
+    default ""
+
+config HG_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+
+config HG_OTA_KEY
+    string "64 hex digits, shared with the offline OTA packaging tool"
+    default ""
+
+config HG_UART_TX
+    int "ESP32-S3 UART1 TX GPIO"
+    range 0 48
+    default 17
+
+config HG_UART_RX
+    int "ESP32-S3 UART1 RX GPIO"
+    range 0 48
+    default 18
+
+endmenu
