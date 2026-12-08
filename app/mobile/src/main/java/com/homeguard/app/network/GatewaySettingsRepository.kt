@@ -16,7 +16,8 @@ data class GatewaySettings(
     val mode: DataSourceMode,
     val lanHost: String,
     val updateRepo: String,
-    val updateMirrorPrefix: String
+    val updateMirrorPrefix: String,
+    val keepAliveEnabled: Boolean = false
 ) {
     val activeHost: String
         get() = when (mode) {
@@ -65,6 +66,12 @@ class GatewaySettingsRepository(context: Context, defaultRepo: String) {
             .apply()
     }
 
+    fun setKeepAliveEnabled(enabled: Boolean) {
+        val updated = _settings.value.copy(keepAliveEnabled = enabled)
+        _settings.value = updated
+        prefs.edit().putBoolean(KEY_KEEP_ALIVE, enabled).apply()
+    }
+
     private fun load(defaultRepo: String): GatewaySettings {
         val savedMode = prefs.getString(KEY_MODE, null)
             ?.let { runCatching { DataSourceMode.valueOf(it) }.getOrNull() }
@@ -74,11 +81,13 @@ class GatewaySettingsRepository(context: Context, defaultRepo: String) {
         val savedRepo = prefs.getString(KEY_UPDATE_REPO, null)?.takeIf { it.isNotBlank() }
             ?: defaultRepo
         val savedMirror = prefs.getString(KEY_UPDATE_MIRROR, "") ?: ""
+        val keepAlive = prefs.getBoolean(KEY_KEEP_ALIVE, false)
         return GatewaySettings(
             mode = savedMode,
             lanHost = savedLan,
             updateRepo = savedRepo,
-            updateMirrorPrefix = savedMirror
+            updateMirrorPrefix = savedMirror,
+            keepAliveEnabled = keepAlive
         )
     }
 
@@ -88,5 +97,6 @@ class GatewaySettingsRepository(context: Context, defaultRepo: String) {
         private const val KEY_LAN_HOST = "lan_host"
         private const val KEY_UPDATE_REPO = "update_repo"
         private const val KEY_UPDATE_MIRROR = "update_mirror"
+        private const val KEY_KEEP_ALIVE = "keep_alive_enabled"
     }
 }

@@ -25,6 +25,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -63,6 +65,10 @@ fun DiagScreen(
     updateController: UpdateController,
     lastCrashLog: String?,
     systemExitReport: String?,
+    isBatteryIgnored: Boolean,
+    onRequestBatteryWhitelist: () -> Unit,
+    onOpenAppSettings: () -> Unit,
+    onToggleKeepAlive: (Boolean) -> Unit,
     onClearCrashLog: () -> Unit,
     onApplyLanHost: (String) -> Unit,
     onSaveUpdateConfig: (repo: String, mirror: String) -> Unit,
@@ -160,6 +166,80 @@ fun DiagScreen(
                 ) {
                     Text("打开配网页 ↗", fontSize = 11.sp, color = LabColors.Emerald)
                 }
+            }
+        }
+
+        // Card 1.5: Anti-Cleanup & Background Keep-Alive
+        LabPanel(
+            title = "防系统清理与后台保活",
+            subtitle = "减少手机管家 single-cleaner 强杀进程",
+            trailing = {
+                StatusPill(
+                    text = if (isBatteryIgnored) "电池白名单已放行" else "建议加入白名单",
+                    accent = if (isBatteryIgnored) LabColors.Emerald else LabColors.Amber,
+                    softBg = if (isBatteryIgnored) LabColors.EmeraldSoft else LabColors.AmberSoft
+                )
+            }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onRequestBatteryWhitelist,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isBatteryIgnored) LabColors.InkSecondary else LabColors.InkPrimary
+                    )
+                ) {
+                    Text(
+                        text = if (isBatteryIgnored) "重检电池白名单" else "一键放行白名单",
+                        fontSize = 12.sp
+                    )
+                }
+                OutlinedButton(
+                    onClick = onOpenAppSettings,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, LabColors.Hairline)
+                ) {
+                    Text("应用详情设置", fontSize = 12.sp, color = LabColors.InkPrimary)
+                }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 10.dp),
+                color = LabColors.HairlineSoft
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "NFC 门禁常驻前台服务",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = LabColors.InkPrimary
+                    )
+                    Text(
+                        text = "挂一条低优先级静音常驻通知，提升优先级防误杀，亮屏/息屏刷 RC522 更稳",
+                        fontSize = 11.sp,
+                        color = LabColors.InkMuted
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Switch(
+                    checked = settings.keepAliveEnabled,
+                    onCheckedChange = onToggleKeepAlive,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = LabColors.Surface,
+                        checkedTrackColor = LabColors.Emerald
+                    )
+                )
             }
         }
 

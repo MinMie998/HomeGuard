@@ -1,5 +1,6 @@
 package com.homeguard.app
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -9,12 +10,15 @@ import android.nfc.NfcAdapter
 import android.nfc.cardemulation.CardEmulation
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.homeguard.app.network.GatewayClient
 import com.homeguard.app.nfc.ApduProtocol
 import com.homeguard.app.nfc.HomeGuardHceService
+import com.homeguard.app.nfc.NfcKeepAliveService
 import com.homeguard.app.ui.components.TabIconCanvas
 import com.homeguard.app.ui.screens.CardsScreen
 import com.homeguard.app.ui.screens.DiagScreen
@@ -68,9 +73,19 @@ class MainActivity : ComponentActivity() {
     private var selectedTab by mutableIntStateOf(0)
     private var isResumed by mutableStateOf(false)
     private var nfcStatus by mutableStateOf(NfcHardwareStatus.NO_NFC)
+    private var isBatteryIgnored by mutableStateOf(true)
+    private var hideBatteryBanner by mutableStateOf(false)
     private var deepLinkNotice by mutableStateOf<String?>(null)
     private var lastCrashLog by mutableStateOf<String?>(null)
     private var systemExitReport by mutableStateOf<String?>(null)
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        if (app.gatewaySettings.settings.value.keepAliveEnabled) {
+            NfcKeepAliveService.start(this)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,6 +95,7 @@ class MainActivity : ComponentActivity() {
         systemExitReport = runCatching { CrashRecorder.getSystemExitDiagnostics(this) }.getOrNull()
         runCatching { handleIncomingIntent(intent) }
         refreshNfcStatus()
+        refreshBatteryStatus()
 
         setContent {
             HomeGuardTheme {
@@ -98,6 +114,10 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         isResumed = true
         refreshNfcStatus()
+        refreshBatteryStatus()
+        if (app.gatewaySettings.settings.value.keepAliveEnabled) {
+            NfcKeepAliveService.start(this)
+        }
         if (selectedTab != 0) {
             app.gatewayPoller.start()
         }
@@ -162,6 +182,54 @@ class MainActivity : ComponentActivity() {
         val uri = Uri.parse(GatewayClient.buildSetupUrl())
         runCatching {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
+        }
+    }
+
+    private fun refreshBatteryStatus() {
+        isBatteryIgnored = runCatching {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.isIgnoringBatteryOptimizations(packageName) ?: true
+        }.getOrDefault(true)
+    }
+
+    private fun requestIgnoreBatteryOptimizations() {
+        val launched = runCatching {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (!launched) {
+            openAppSystemSettings()
+        }
+    }
+
+    private fun openAppSystemSettings() {
+        runCatching {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        }
+    }
+
+    private fun toggleKeepAlive(enabled: Boolean) {
+        app.gatewaySettings.setKeepAliveEnabled(enabled)
+        if (enabled) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                runCatching {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            } else {
+                NfcKeepAliveService.start(this)
+            }
+        } else {
+            NfcKeepAliveService.stop(this)
         }
     }
 
@@ -253,6 +321,39 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    if (!isBatteryIgnored && !hideBatteryBanner) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(LabColors.AmberSoft)
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "未加入电池白名单，可能被系统后台清理",
+                                fontSize = 11.sp,
+                                color = LabColors.Amber,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                            Text(
+                                text = "一键放行",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = LabColors.InkPrimary,
+                                modifier = Modifier.clickable { requestIgnoreBatteryOptimizations() }
+                            )
+                            Spacer(modifier = Modifier.padding(horizontal = 6.dp))
+                            Text(
+                                text = "×",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = LabColors.Amber,
+                                modifier = Modifier.clickable { hideBatteryBanner = true }
+                            )
+                        }
+                    }
                     HorizontalDivider(color = LabColors.Hairline)
                 }
             },
@@ -341,6 +442,10 @@ class MainActivity : ComponentActivity() {
                         updateController = app.updateController,
                         lastCrashLog = lastCrashLog,
                         systemExitReport = systemExitReport,
+                        isBatteryIgnored = isBatteryIgnored,
+                        onRequestBatteryWhitelist = ::requestIgnoreBatteryOptimizations,
+                        onOpenAppSettings = ::openAppSystemSettings,
+                        onToggleKeepAlive = ::toggleKeepAlive,
                         onClearCrashLog = {
                             CrashRecorder.clear(this@MainActivity)
                             lastCrashLog = null
