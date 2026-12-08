@@ -8,12 +8,17 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.homeguard.app.network.JsonValue
 import com.homeguard.app.network.MiniJson
+import java.io.BufferedOutputStream
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStreamReader
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 
 data class ReleaseInfo(
     val tagName: String,
@@ -37,9 +42,29 @@ data class CleanupStats(
     val freedBytes: Long
 )
 
+data class ByteRange(
+    val start: Long,
+    val end: Long
+) {
+    val length: Long
+        get() = end - start + 1L
+}
+
+data class DownloadProgress(
+    val progress: Float,
+    val downloadedBytes: Long,
+    val totalBytes: Long,
+    val bytesPerSecond: Long,
+    val threadsUsed: Int
+)
+
 object AppUpdater {
     private const val MAX_REDIRECTS = 6
     private const val ORPHAN_APK_MAX_AGE_MS = 24L * 3600_000L
+    private const val DOWNLOAD_BUFFER_BYTES = 128 * 1024
+    private const val PROGRESS_THROTTLE_MS = 150L
+    private const val PARALLEL_THREADS = 4
+    private const val MIN_PARALLEL_BYTES = 512L * 1024L
     private val SEMVER_REGEX = Regex("\\d+(?:\\.\\d+)+")
 
     fun normalizeVersion(raw: String): String {
@@ -68,6 +93,39 @@ object AppUpdater {
         if (prefix.isEmpty()) return rawUrl
         val normalized = if (prefix.endsWith("/")) prefix else "$prefix/"
         return normalized + rawUrl
+    }
+
+    fun parseContentRangeTotal(contentRange: String?): Long? {
+        val raw = contentRange?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val totalPart = raw.substringAfterLast('/', "").trim()
+        if (totalPart.isEmpty() || totalPart == "*") return null
+        return totalPart.toLongOrNull()?.takeIf { it > 0L }
+    }
+
+    fun splitByteRanges(
+        totalBytes: Long,
+        maxChunks: Int = PARALLEL_THREADS,
+        minChunkBytes: Long = 256L * 1024L
+    ): List<ByteRange> {
+        require(totalBytes > 0L) { "totalBytes must be positive" }
+        val chunkCount = minOf(maxChunks.coerceAtLeast(1), ((totalBytes + minChunkBytes - 1L) / minChunkBytes).toInt().coerceAtLeast(1))
+        val baseSize = totalBytes / chunkCount
+        val remainder = totalBytes % chunkCount
+        val ranges = ArrayList<ByteRange>(chunkCount)
+        var cursor = 0L
+        for (i in 0 until chunkCount) {
+            val size = baseSize + if (i < remainder) 1L else 0L
+            val end = cursor + size - 1L
+            ranges.add(ByteRange(start = cursor, end = end))
+            cursor = end + 1L
+        }
+        return ranges
+    }
+
+    fun formatSpeed(bytesPerSecond: Long): String = when {
+        bytesPerSecond >= 1024L * 1024L -> "%.2f MB/s".format(bytesPerSecond / (1024.0 * 1024.0))
+        bytesPerSecond >= 1024L -> "%.0f KB/s".format(bytesPerSecond / 1024.0)
+        else -> "$bytesPerSecond B/s"
     }
 
     fun parseGithubRelease(jsonText: String): ReleaseInfo? {
@@ -343,16 +401,185 @@ object AppUpdater {
         downloadUrl: String,
         mirrorPrefix: String,
         destFile: File,
-        onProgress: (progress: Float, downloaded: Long, total: Long) -> Unit
+        onProgress: (DownloadProgress) -> Unit
     ): File {
         destFile.parentFile?.let { cleanupUpdateDirectory(it) }
         val effectiveUrl = applyMirrorPrefix(downloadUrl, mirrorPrefix)
         val tmpFile = File(destFile.parentFile, "${destFile.name}.part")
+        val startedAtMs = System.currentTimeMillis()
+
+        val probe = runCatching { probeRangeSupport(effectiveUrl) }.getOrNull()
+        val parallelSuccess = if (probe != null && probe.supportsRange && probe.totalBytes >= MIN_PARALLEL_BYTES) {
+            runCatching {
+                downloadParallel(probe.resolvedUrl, probe.totalBytes, tmpFile, startedAtMs, onProgress)
+                true
+            }.getOrElse {
+                if (tmpFile.exists()) tmpFile.delete()
+                false
+            }
+        } else {
+            false
+        }
+
+        if (!parallelSuccess) {
+            downloadSingleStream(probe?.resolvedUrl ?: effectiveUrl, tmpFile, startedAtMs, onProgress)
+        }
+
+        if (destFile.exists()) destFile.delete()
+        if (!tmpFile.renameTo(destFile)) {
+            tmpFile.copyTo(destFile, overwrite = true)
+            tmpFile.delete()
+        }
+        return destFile
+    }
+
+    private data class RangeProbeResult(
+        val resolvedUrl: String,
+        val totalBytes: Long,
+        val supportsRange: Boolean
+    )
+
+    private fun probeRangeSupport(urlString: String): RangeProbeResult {
         val conn = openFollowingRedirects(
-            urlString = effectiveUrl,
-            headers = mapOf("User-Agent" to "HomeGuard-Android"),
+            urlString = urlString,
+            headers = mapOf(
+                "User-Agent" to "HomeGuard-Android",
+                "Range" to "bytes=0-0",
+                "Accept-Encoding" to "identity"
+            ),
             connectTimeoutMs = 8000,
-            readTimeoutMs = 20000
+            readTimeoutMs = 15000
+        )
+        try {
+            val code = conn.responseCode
+            val resolved = conn.url.toString()
+            if (code == 206) {
+                val total = parseContentRangeTotal(conn.getHeaderField("Content-Range"))
+                if (total != null && total > 0L) {
+                    return RangeProbeResult(resolvedUrl = resolved, totalBytes = total, supportsRange = true)
+                }
+            }
+            val len = conn.contentLengthLong
+            return RangeProbeResult(resolvedUrl = resolved, totalBytes = len, supportsRange = false)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun downloadParallel(
+        resolvedUrl: String,
+        totalBytes: Long,
+        tmpFile: File,
+        startedAtMs: Long,
+        onProgress: (DownloadProgress) -> Unit
+    ) {
+        val ranges = splitByteRanges(totalBytes, maxChunks = PARALLEL_THREADS)
+        val threadsUsed = ranges.size
+        RandomAccessFile(tmpFile, "rw").use { raf ->
+            raf.setLength(totalBytes)
+        }
+
+        val downloadedTotal = AtomicLong(0L)
+        val lastEmitMs = AtomicLong(startedAtMs)
+        val lastEmitBytes = AtomicLong(0L)
+        val emitLock = Any()
+
+        fun maybeEmit(force: Boolean = false) {
+            val now = System.currentTimeMillis()
+            val prevMs = lastEmitMs.get()
+            if (!force && (now - prevMs) < PROGRESS_THROTTLE_MS) return
+            synchronized(emitLock) {
+                val curMs = System.currentTimeMillis()
+                val baseMs = lastEmitMs.get()
+                if (!force && (curMs - baseMs) < PROGRESS_THROTTLE_MS) return
+                val bytesNow = downloadedTotal.get()
+                val prevBytes = lastEmitBytes.get()
+                val dt = (curMs - baseMs).coerceAtLeast(1L)
+                val speed = if (force) {
+                    val totalDt = (curMs - startedAtMs).coerceAtLeast(1L)
+                    (bytesNow * 1000L) / totalDt
+                } else {
+                    ((bytesNow - prevBytes).coerceAtLeast(0L) * 1000L) / dt
+                }
+                lastEmitMs.set(curMs)
+                lastEmitBytes.set(bytesNow)
+                val pct = (bytesNow.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                onProgress(DownloadProgress(pct, bytesNow, totalBytes, speed, threadsUsed))
+            }
+        }
+
+        val pool = Executors.newFixedThreadPool(threadsUsed)
+        try {
+            val tasks = ranges.map { range ->
+                Callable<Long> {
+                    val conn = openFollowingRedirects(
+                        urlString = resolvedUrl,
+                        headers = mapOf(
+                            "User-Agent" to "HomeGuard-Android",
+                            "Range" to "bytes=${range.start}-${range.end}",
+                            "Accept-Encoding" to "identity"
+                        ),
+                        connectTimeoutMs = 10000,
+                        readTimeoutMs = 25000
+                    )
+                    try {
+                        val code = conn.responseCode
+                        if (code != 206) {
+                            throw IllegalStateException("分片请求未返回 206（HTTP $code）")
+                        }
+                        var written = 0L
+                        val buf = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                        RandomAccessFile(tmpFile, "rw").use { raf ->
+                            raf.seek(range.start)
+                            conn.inputStream.use { input ->
+                                while (written < range.length) {
+                                    val maxRead = minOf(buf.size.toLong(), range.length - written).toInt()
+                                    val read = input.read(buf, 0, maxRead)
+                                    if (read < 0) break
+                                    raf.write(buf, 0, read)
+                                    written += read
+                                    downloadedTotal.addAndGet(read.toLong())
+                                    maybeEmit(false)
+                                }
+                            }
+                        }
+                        if (written != range.length) {
+                            throw IllegalStateException("分片字节数不完整：$written/${range.length}")
+                        }
+                        written
+                    } finally {
+                        conn.disconnect()
+                    }
+                }
+            }
+            val futures = pool.invokeAll(tasks)
+            var sum = 0L
+            for (f in futures) {
+                sum += f.get()
+            }
+            if (sum != totalBytes || tmpFile.length() != totalBytes) {
+                throw IllegalStateException("安装包总大小校验失败：$sum/$totalBytes")
+            }
+            maybeEmit(force = true)
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    private fun downloadSingleStream(
+        urlString: String,
+        tmpFile: File,
+        startedAtMs: Long,
+        onProgress: (DownloadProgress) -> Unit
+    ) {
+        val conn = openFollowingRedirects(
+            urlString = urlString,
+            headers = mapOf(
+                "User-Agent" to "HomeGuard-Android",
+                "Accept-Encoding" to "identity"
+            ),
+            connectTimeoutMs = 10000,
+            readTimeoutMs = 25000
         )
         try {
             val code = conn.responseCode
@@ -361,27 +588,34 @@ object AppUpdater {
             }
             val total = conn.contentLengthLong
             var downloaded = 0L
+            var lastEmitMs = startedAtMs
+            var lastEmitBytes = 0L
+
             conn.inputStream.use { input ->
-                FileOutputStream(tmpFile).use { output ->
-                    val buffer = ByteArray(16 * 1024)
+                BufferedOutputStream(FileOutputStream(tmpFile), DOWNLOAD_BUFFER_BYTES).use { output ->
+                    val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
                     while (true) {
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
                         downloaded += read
-                        val pct = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else -1f
-                        onProgress(pct, downloaded, total)
+                        val now = System.currentTimeMillis()
+                        if ((now - lastEmitMs) >= PROGRESS_THROTTLE_MS) {
+                            val dt = (now - lastEmitMs).coerceAtLeast(1L)
+                            val speed = ((downloaded - lastEmitBytes) * 1000L) / dt
+                            lastEmitMs = now
+                            lastEmitBytes = downloaded
+                            val pct = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else -1f
+                            onProgress(DownloadProgress(pct, downloaded, total, speed, 1))
+                        }
                     }
                     output.flush()
                 }
             }
-            if (destFile.exists()) destFile.delete()
-            if (!tmpFile.renameTo(destFile)) {
-                tmpFile.copyTo(destFile, overwrite = true)
-                tmpFile.delete()
-            }
-            onProgress(1f, downloaded, if (total > 0L) total else downloaded)
-            return destFile
+            val totalDt = (System.currentTimeMillis() - startedAtMs).coerceAtLeast(1L)
+            val avgSpeed = (downloaded * 1000L) / totalDt
+            val finalTotal = if (total > 0L) total else downloaded
+            onProgress(DownloadProgress(1f, downloaded, finalTotal, avgSpeed, 1))
         } catch (e: Exception) {
             if (tmpFile.exists()) tmpFile.delete()
             throw e

@@ -67,7 +67,9 @@ private sealed class UpdateUiState {
         val release: ReleaseInfo,
         val progress: Float,
         val downloadedBytes: Long,
-        val totalBytes: Long
+        val totalBytes: Long,
+        val bytesPerSecond: Long = 0L,
+        val threadsUsed: Int = 1
     ) : UpdateUiState()
     data class ReadyToInstall(val release: ReleaseInfo, val apkFile: File, val hint: String? = null) : UpdateUiState()
     data class Error(val message: String) : UpdateUiState()
@@ -276,8 +278,19 @@ fun DiagScreen(
                                 )
                                 val dl = withContext(Dispatchers.IO) {
                                     runCatching {
-                                        AppUpdater.downloadApk(url, mirrorInput, dest) { pct, done, total ->
-                                            updateState = UpdateUiState.Downloading(release, pct, done, total)
+                                        AppUpdater.downloadApk(url, mirrorInput, dest) { p ->
+                                            scope.launch(Dispatchers.Main) {
+                                                if (updateState is UpdateUiState.Downloading) {
+                                                    updateState = UpdateUiState.Downloading(
+                                                        release = release,
+                                                        progress = p.progress,
+                                                        downloadedBytes = p.downloadedBytes,
+                                                        totalBytes = p.totalBytes,
+                                                        bytesPerSecond = p.bytesPerSecond,
+                                                        threadsUsed = p.threadsUsed
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -366,8 +379,10 @@ fun DiagScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     val doneMb = st.downloadedBytes / (1024.0 * 1024.0)
                     val totalText = if (st.totalBytes > 0) " / ${"%.2f".format(st.totalBytes / (1024.0 * 1024.0))} MB" else ""
+                    val speedText = if (st.bytesPerSecond > 0L) " · ${AppUpdater.formatSpeed(st.bytesPerSecond)}" else ""
+                    val threadLabel = if (st.threadsUsed > 1) " (${st.threadsUsed} 线程)" else ""
                     Text(
-                        text = "正在下载 APK：${"%.2f".format(doneMb)} MB$totalText",
+                        text = "正在下载 APK$threadLabel：${"%.2f".format(doneMb)} MB$totalText$speedText",
                         style = MonoStyle.copy(fontSize = 11.sp),
                         color = LabColors.InkSecondary
                     )

@@ -92,6 +92,34 @@ class AppUpdaterTest {
     }
 
     @Test
+    fun parsesContentRangeAndSplitsByteRangesContiguously() {
+        assertEquals(19444214L, AppUpdater.parseContentRangeTotal("bytes 0-0/19444214"))
+        assertNull(AppUpdater.parseContentRangeTotal("bytes 0-1023/*"))
+        assertNull(AppUpdater.parseContentRangeTotal(null))
+
+        val ranges = AppUpdater.splitByteRanges(totalBytes = 4_194_307L, maxChunks = 4)
+        assertEquals(4, ranges.size)
+        assertEquals(0L, ranges.first().start)
+        assertEquals(4_194_306L, ranges.last().end)
+        for (i in 1 until ranges.size) {
+            assertEquals(ranges[i - 1].end + 1L, ranges[i].start)
+        }
+        assertEquals(4_194_307L, ranges.sumOf { it.length })
+
+        val small = AppUpdater.splitByteRanges(totalBytes = 100_000L, maxChunks = 4)
+        assertEquals(1, small.size)
+        assertEquals(0L, small[0].start)
+        assertEquals(99_999L, small[0].end)
+    }
+
+    @Test
+    fun formatsSpeedHumanReadably() {
+        assertEquals("512 B/s", AppUpdater.formatSpeed(512L))
+        assertEquals("640 KB/s", AppUpdater.formatSpeed(640L * 1024L))
+        assertEquals("2.50 MB/s", AppUpdater.formatSpeed((2.5 * 1024 * 1024).toLong()))
+    }
+
+    @Test
     fun appliesOptionalMirrorPrefixCleanly() {
         val raw = "https://github.com/MinMie998/HomeGuard/releases/download/v1.0.1/app.apk"
         assertEquals(raw, AppUpdater.applyMirrorPrefix(raw, ""))
