@@ -433,11 +433,13 @@ class MainActivity : ComponentActivity() {
                     1 -> MonitorScreen(
                         settings = settings,
                         monitorFlow = app.gatewayPoller.state,
+                        discoveryController = app.gatewayDiscovery,
                         onSelectMode = { app.gatewaySettings.setMode(it) }
                     )
                     else -> DiagScreen(
                         settings = settings,
                         monitorFlow = app.gatewayPoller.state,
+                        discoveryController = app.gatewayDiscovery,
                         apduLogs = apduLogs,
                         updateController = app.updateController,
                         lastCrashLog = lastCrashLog,

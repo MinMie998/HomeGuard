@@ -38,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.homeguard.app.network.DataSourceMode
+import com.homeguard.app.network.DiscoveryUiState
+import com.homeguard.app.network.GatewayDiscoveryController
 import com.homeguard.app.network.GatewaySettings
 import com.homeguard.app.network.MonitorUiState
 import com.homeguard.app.ui.components.Door3DViewport
@@ -54,9 +56,11 @@ import kotlin.math.abs
 fun MonitorScreen(
     settings: GatewaySettings,
     monitorFlow: StateFlow<MonitorUiState>,
+    discoveryController: GatewayDiscoveryController,
     onSelectMode: (DataSourceMode) -> Unit
 ) {
     val monitor by monitorFlow.collectAsState()
+    val discovery by discoveryController.state.collectAsState()
     var useEntrywayView by remember { mutableStateOf(true) }
     val snap = monitor.snapshot
     val stmConnected = snap?.connection?.connected == true
@@ -99,27 +103,43 @@ fun MonitorScreen(
                 )
             }
 
-            when {
-                settings.mode == DataSourceMode.LOCAL_MOCK -> StatusPill(
-                    text = "演示数据",
-                    accent = LabColors.Cobalt,
-                    softBg = LabColors.CobaltSoft
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val isScanning = discovery is DiscoveryUiState.Scanning
+                StatusPill(
+                    text = if (isScanning) "扫描中…" else "搜设备",
+                    accent = if (isScanning) LabColors.Cobalt else LabColors.InkPrimary,
+                    softBg = if (isScanning) LabColors.CobaltSoft else LabColors.Surface,
+                    showDot = false,
+                    onClick = {
+                        if (isScanning) discoveryController.cancelScan()
+                        else discoveryController.startScan()
+                    }
                 )
-                !monitor.gatewayReachable -> StatusPill(
-                    text = "网关离线",
-                    accent = LabColors.Vermilion,
-                    softBg = LabColors.VermilionSoft
-                )
-                !stmConnected -> StatusPill(
-                    text = "STM32 断线",
-                    accent = LabColors.Amber,
-                    softBg = LabColors.AmberSoft
-                )
-                else -> StatusPill(
-                    text = "在线 · ${snap?.lastFrame?.ageMs ?: 0}ms",
-                    accent = LabColors.Emerald,
-                    softBg = LabColors.EmeraldSoft
-                )
+                when {
+                    settings.mode == DataSourceMode.LOCAL_MOCK -> StatusPill(
+                        text = "演示数据",
+                        accent = LabColors.Cobalt,
+                        softBg = LabColors.CobaltSoft
+                    )
+                    !monitor.gatewayReachable -> StatusPill(
+                        text = "网关离线",
+                        accent = LabColors.Vermilion,
+                        softBg = LabColors.VermilionSoft
+                    )
+                    !stmConnected -> StatusPill(
+                        text = "STM32 断线",
+                        accent = LabColors.Amber,
+                        softBg = LabColors.AmberSoft
+                    )
+                    else -> StatusPill(
+                        text = "在线 · ${snap?.lastFrame?.ageMs ?: 0}ms",
+                        accent = LabColors.Emerald,
+                        softBg = LabColors.EmeraldSoft
+                    )
+                }
             }
         }
 
@@ -129,20 +149,125 @@ fun MonitorScreen(
             onSelect = { idx -> onSelectMode(modes[idx]) }
         )
 
+        when (val ds = discovery) {
+            is DiscoveryUiState.Scanning -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LabColors.CobaltSoft)
+                        .border(1.dp, LabColors.Cobalt.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "正在搜寻 HomeGuard (${ds.subnetHint})",
+                            style = MonoStyle.copy(fontSize = 11.sp),
+                            color = LabColors.Cobalt
+                        )
+                        Text(
+                            text = "${ds.scanned}/${ds.total}",
+                            style = MonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                            color = LabColors.Cobalt
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (ds.scanned.toFloat() / ds.total.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                        color = LabColors.Cobalt,
+                        trackColor = LabColors.Surface
+                    )
+                }
+            }
+            is DiscoveryUiState.Found -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LabColors.EmeraldSoft)
+                        .border(1.dp, LabColors.Emerald.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "已自动发现并连接：${ds.gateway.ip} (${ds.gateway.rttMs}ms)",
+                        style = MonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                        color = LabColors.Emerald
+                    )
+                    Text(
+                        text = "关闭",
+                        fontSize = 11.sp,
+                        color = LabColors.Emerald,
+                        modifier = Modifier.clickable { discoveryController.clearStatus() }
+                    )
+                }
+            }
+            is DiscoveryUiState.NotFound -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LabColors.AmberSoft)
+                        .border(1.dp, LabColors.Amber.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "未搜到网关（已扫 ${ds.scannedCount} 个地址：${ds.subnets}），请确认在同一 Wi-Fi 或热点下",
+                        fontSize = 11.sp,
+                        color = LabColors.Amber,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "关闭",
+                        fontSize = 11.sp,
+                        color = LabColors.Amber,
+                        modifier = Modifier.clickable { discoveryController.clearStatus() }
+                    )
+                }
+            }
+            is DiscoveryUiState.Error -> {
+                Text(text = "搜索出错：${ds.message}", fontSize = 11.sp, color = LabColors.Vermilion)
+            }
+            DiscoveryUiState.Idle -> Unit
+        }
+
         // Compact Telemetry Link Strip
         if (monitor.lastError != null && settings.mode != DataSourceMode.LOCAL_MOCK) {
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
                     .background(LabColors.VermilionSoft)
                     .border(1.dp, LabColors.Vermilion.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "无法连接 ${monitor.targetHost}：${monitor.lastError}",
                     fontSize = 11.sp,
-                    color = LabColors.Vermilion
+                    color = LabColors.Vermilion,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "自动搜新 IP",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = LabColors.Cobalt,
+                    modifier = Modifier.clickable { discoveryController.startScan() }
                 )
             }
         } else if (snap != null) {

@@ -44,7 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.homeguard.app.BuildConfig
+import com.homeguard.app.network.DiscoveryUiState
 import com.homeguard.app.network.GatewayClient
+import com.homeguard.app.network.GatewayDiscoveryController
 import com.homeguard.app.network.GatewaySettings
 import com.homeguard.app.network.MonitorUiState
 import com.homeguard.app.nfc.ApduLogEntry
@@ -61,6 +63,7 @@ import kotlinx.coroutines.flow.StateFlow
 fun DiagScreen(
     settings: GatewaySettings,
     monitorFlow: StateFlow<MonitorUiState>,
+    discoveryController: GatewayDiscoveryController,
     apduLogs: List<ApduLogEntry>,
     updateController: UpdateController,
     lastCrashLog: String?,
@@ -77,6 +80,7 @@ fun DiagScreen(
     onExportLogs: () -> String
 ) {
     val monitor by monitorFlow.collectAsState()
+    val discovery by discoveryController.state.collectAsState()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
 
@@ -166,6 +170,74 @@ fun DiagScreen(
                 ) {
                     Text("打开配网页 ↗", fontSize = 11.sp, color = LabColors.Emerald)
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val isScanning = discovery is DiscoveryUiState.Scanning
+            Button(
+                onClick = {
+                    if (isScanning) discoveryController.cancelScan()
+                    else discoveryController.startScan()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isScanning) LabColors.Cobalt else LabColors.Emerald
+                )
+            ) {
+                Text(
+                    text = if (isScanning) {
+                        val s = discovery as DiscoveryUiState.Scanning
+                        "正在扫描设备 (${s.scanned}/${s.total}) · 点此停止"
+                    } else {
+                        "自动搜索局域网 / 热点中的 ESP32 网关"
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            when (val ds = discovery) {
+                is DiscoveryUiState.Scanning -> {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { (ds.scanned.toFloat() / ds.total.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                        color = LabColors.Cobalt,
+                        trackColor = LabColors.ChassisBg
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "当前扫描网段：${ds.subnetHint}",
+                        style = MonoStyle.copy(fontSize = 10.sp),
+                        color = LabColors.InkMuted
+                    )
+                }
+                is DiscoveryUiState.Found -> {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "已发现网关并自动切换至：${ds.gateway.ip} (${ds.gateway.rttMs}ms)",
+                        style = MonoStyle.copy(fontSize = 11.sp),
+                        color = LabColors.Emerald
+                    )
+                }
+                is DiscoveryUiState.NotFound -> {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "未搜到 HomeGuard 网关（扫描网段：${ds.subnets}，共 ${ds.scannedCount} 个地址）",
+                        fontSize = 11.sp,
+                        color = LabColors.Amber
+                    )
+                }
+                is DiscoveryUiState.Error -> {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(text = "搜索失败：${ds.message}", fontSize = 11.sp, color = LabColors.Vermilion)
+                }
+                DiscoveryUiState.Idle -> Unit
             }
         }
 
