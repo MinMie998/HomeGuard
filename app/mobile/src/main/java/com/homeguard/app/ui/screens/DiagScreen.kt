@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.homeguard.app.BuildConfig
@@ -55,7 +56,9 @@ import com.homeguard.app.ui.components.StatusPill
 import com.homeguard.app.ui.theme.LabColors
 import com.homeguard.app.ui.theme.MonoStyle
 import com.homeguard.app.update.AppUpdater
+import com.homeguard.app.update.RouteProbeResult
 import com.homeguard.app.update.UpdateController
+import com.homeguard.app.update.UpdateRoute
 import com.homeguard.app.update.UpdateUiState
 import kotlinx.coroutines.flow.StateFlow
 
@@ -75,6 +78,8 @@ fun DiagScreen(
     onClearCrashLog: () -> Unit,
     onApplyLanHost: (String) -> Unit,
     onSaveUpdateConfig: (repo: String, mirror: String) -> Unit,
+    onSelectUpdateRoute: (String) -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
     onOpenSetupPortal: () -> Unit,
     onClearLogs: () -> Unit,
     onExportLogs: () -> String
@@ -89,6 +94,8 @@ fun DiagScreen(
     var mirrorInput by remember(settings.updateMirrorPrefix) { mutableStateOf(settings.updateMirrorPrefix) }
     val updateState by updateController.state.collectAsState()
     val cacheBytes by updateController.cacheBytes.collectAsState()
+    val routeProbes by updateController.routeProbes.collectAsState()
+    val isProbingRoutes by updateController.isProbingRoutes.collectAsState()
     var copiedNotice by remember { mutableStateOf(false) }
 
     Column(
@@ -328,6 +335,134 @@ fun DiagScreen(
                 )
             }
         ) {
+            val candidateRoutes = remember(mirrorInput) { AppUpdater.buildCandidateRoutes(mirrorInput) }
+            val effectiveRouteId = if (candidateRoutes.any { it.id == settings.updateRouteId }) {
+                settings.updateRouteId
+            } else {
+                AppUpdater.ROUTE_ID_AUTO
+            }
+            val activeRouteLabel = if (effectiveRouteId == AppUpdater.ROUTE_ID_AUTO) {
+                "自动择优"
+            } else {
+                candidateRoutes.firstOrNull { it.id == effectiveRouteId }?.label ?: "自动择优"
+            }
+            val bestProbed = AppUpdater.sortProbeResults(routeProbes.values.toList()).firstOrNull { it.reachable }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "下载线路 · $activeRouteLabel",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = LabColors.InkPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(
+                    onClick = {
+                        onSaveUpdateConfig(repoInput, mirrorInput)
+                        updateController.probeAllRoutes(repoInput, mirrorInput)
+                    },
+                    enabled = !isProbingRoutes,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, LabColors.Hairline),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Text(
+                        text = if (isProbingRoutes) "测速中…" else "测速全部线路",
+                        fontSize = 11.sp,
+                        color = if (isProbingRoutes) LabColors.Cobalt else LabColors.InkPrimary
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val routeItems: List<UpdateRoute?> = remember(candidateRoutes) {
+                listOf<UpdateRoute?>(null) + candidateRoutes
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                routeItems.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        pair.forEach { route ->
+                            val itemId = route?.id ?: AppUpdater.ROUTE_ID_AUTO
+                            val itemLabel = route?.label ?: "自动择优"
+                            val selected = effectiveRouteId == itemId
+                            val badgeText: String
+                            val badgeColor = if (route == null) {
+                                if (bestProbed != null) LabColors.Emerald else LabColors.InkMuted
+                            } else {
+                                val probe = routeProbes[route.id]
+                                when {
+                                    probe == null -> LabColors.InkMuted
+                                    probe.reachable && probe.latencyMs < 1500L -> LabColors.Emerald
+                                    probe.reachable -> LabColors.Amber
+                                    else -> LabColors.Vermilion
+                                }
+                            }
+                            badgeText = if (route == null) {
+                                bestProbed?.let { "${it.route.label} ${it.latencyMs}ms" } ?: "自动选最快"
+                            } else {
+                                val probe = routeProbes[route.id]
+                                when {
+                                    probe == null -> if (isProbingRoutes) "测速中…" else "未测速"
+                                    probe.reachable -> "${probe.latencyMs}ms"
+                                    else -> probe.detail.ifBlank { "不可用" }
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(if (selected) LabColors.ChassisBg else LabColors.Surface)
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) LabColors.InkPrimary else LabColors.Hairline,
+                                        shape = RoundedCornerShape(9.dp)
+                                    )
+                                    .clickable {
+                                        onSaveUpdateConfig(repoInput, mirrorInput)
+                                        onSelectUpdateRoute(itemId)
+                                        val downloading = updateState as? UpdateUiState.Downloading
+                                        if (downloading != null) {
+                                            updateController.startDownload(downloading.release, itemId, mirrorInput)
+                                        }
+                                    }
+                                    .padding(horizontal = 9.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = itemLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = LabColors.InkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = badgeText,
+                                    style = MonoStyle.copy(fontSize = 10.sp),
+                                    color = badgeColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             OutlinedTextField(
                 value = repoInput,
                 onValueChange = { repoInput = it },
@@ -346,7 +481,7 @@ fun DiagScreen(
             OutlinedTextField(
                 value = mirrorInput,
                 onValueChange = { mirrorInput = it },
-                label = { Text("可选下载加速前缀（留空直连 GitHub）") },
+                label = { Text("自定义镜像前缀（可选，填写后自动加入线路列表）") },
                 placeholder = { Text("例如：https://gh-proxy.com/") },
                 textStyle = MonoStyle.copy(fontSize = 12.sp),
                 singleLine = true,
@@ -366,7 +501,7 @@ fun DiagScreen(
                 Button(
                     onClick = {
                         onSaveUpdateConfig(repoInput, mirrorInput)
-                        updateController.checkUpdate(repoInput, mirrorInput)
+                        updateController.checkUpdate(repoInput, effectiveRouteId, mirrorInput)
                     },
                     enabled = updateState !is UpdateUiState.Checking && updateState !is UpdateUiState.Downloading,
                     modifier = Modifier.weight(1f),
@@ -384,7 +519,7 @@ fun DiagScreen(
                     Button(
                         onClick = {
                             onSaveUpdateConfig(repoInput, mirrorInput)
-                            updateController.startDownload(release, mirrorInput)
+                            updateController.startDownload(release, effectiveRouteId, mirrorInput)
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp),
@@ -399,8 +534,9 @@ fun DiagScreen(
             when (val st = updateState) {
                 is UpdateUiState.UpToDate -> {
                     Spacer(modifier = Modifier.height(8.dp))
+                    val via = st.routeLabel.takeIf { it.isNotBlank() }?.let { " · 经 $it" } ?: ""
                     Text(
-                        text = "已是最新版本（远端最新：${st.latestTag}）",
+                        text = "已是最新版本（远端最新：${st.latestTag}$via）",
                         fontSize = 12.sp,
                         color = LabColors.Emerald
                     )
@@ -416,8 +552,9 @@ fun DiagScreen(
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        val via = st.routeLabel.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
                         Text(
-                            text = "发现新版本：${st.release.title} (${st.release.tagName})",
+                            text = "发现新版本：${st.release.title} (${st.release.tagName})$via",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = LabColors.Emerald
@@ -437,10 +574,36 @@ fun DiagScreen(
                                 color = LabColors.InkPrimary
                             )
                         }
+                        val browserUrl = updateController.resolveBrowserDownloadUrl(
+                            st.release,
+                            effectiveRouteId,
+                            mirrorInput
+                        )
+                        if (browserUrl != null) {
+                            OutlinedButton(
+                                onClick = { onOpenExternalUrl(browserUrl) },
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, LabColors.Emerald.copy(alpha = 0.4f)),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.height(30.dp)
+                            ) {
+                                Text("浏览器下载 ↗", fontSize = 11.sp, color = LabColors.Emerald)
+                            }
+                        }
                     }
                 }
                 is UpdateUiState.Downloading -> {
                     Spacer(modifier = Modifier.height(10.dp))
+                    val stage = st.phaseText.ifBlank {
+                        "正在通过 ${st.routeLabel.ifBlank { "默认线路" }} 下载"
+                    }
+                    Text(
+                        text = stage,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = LabColors.Cobalt
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
                     if (st.progress >= 0f) {
                         LinearProgressIndicator(
                             progress = { st.progress },
@@ -465,15 +628,44 @@ fun DiagScreen(
                     val doneMb = st.downloadedBytes / (1024.0 * 1024.0)
                     val totalText = if (st.totalBytes > 0) " / ${"%.2f".format(st.totalBytes / (1024.0 * 1024.0))} MB" else ""
                     val speedText = if (st.bytesPerSecond > 0L) " · ${AppUpdater.formatSpeed(st.bytesPerSecond)}" else ""
-                    val threadLabel = if (st.threadsUsed > 1) " (${st.threadsUsed} 线程)" else ""
                     Text(
-                        text = "正在下载 APK$threadLabel：${"%.2f".format(doneMb)} MB$totalText$speedText",
+                        text = "已下载：${"%.2f".format(doneMb)} MB$totalText$speedText",
                         style = MonoStyle.copy(fontSize = 11.sp),
                         color = LabColors.InkSecondary
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { updateController.switchToNextRouteAndDownload(mirrorInput) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(9.dp),
+                            border = BorderStroke(1.dp, LabColors.Cobalt.copy(alpha = 0.5f))
+                        ) {
+                            Text("切下一线路", fontSize = 11.sp, color = LabColors.Cobalt)
+                        }
+                        OutlinedButton(
+                            onClick = { updateController.cancelDownload() },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(9.dp),
+                            border = BorderStroke(1.dp, LabColors.Hairline)
+                        ) {
+                            Text("取消下载", fontSize = 11.sp, color = LabColors.InkSecondary)
+                        }
+                    }
                 }
                 is UpdateUiState.ReadyToInstall -> {
                     Spacer(modifier = Modifier.height(8.dp))
+                    if (st.routeLabel.isNotBlank()) {
+                        Text(
+                            text = "已完成下载（经 ${st.routeLabel}）",
+                            fontSize = 11.sp,
+                            color = LabColors.Emerald
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
                     Button(
                         onClick = { updateController.triggerInstall(context) },
                         modifier = Modifier.fillMaxWidth(),
@@ -490,6 +682,20 @@ fun DiagScreen(
                 is UpdateUiState.Error -> {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(text = st.message, fontSize = 11.sp, color = LabColors.Vermilion)
+                    val fallbackRelease = updateController.lastAvailableRelease
+                    val browserUrl = fallbackRelease?.let {
+                        updateController.resolveBrowserDownloadUrl(it, effectiveRouteId, mirrorInput)
+                    }
+                    if (browserUrl != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = { onOpenExternalUrl(browserUrl) },
+                            shape = RoundedCornerShape(9.dp),
+                            border = BorderStroke(1.dp, LabColors.Cobalt.copy(alpha = 0.5f))
+                        ) {
+                            Text("改用浏览器下载 ${fallbackRelease.tagName} ↗", fontSize = 11.sp, color = LabColors.Cobalt)
+                        }
+                    }
                 }
                 else -> Unit
             }

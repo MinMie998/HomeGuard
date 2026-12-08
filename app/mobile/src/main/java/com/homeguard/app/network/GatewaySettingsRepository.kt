@@ -2,6 +2,7 @@ package com.homeguard.app.network
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.homeguard.app.update.AppUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +18,8 @@ data class GatewaySettings(
     val lanHost: String,
     val updateRepo: String,
     val updateMirrorPrefix: String,
-    val keepAliveEnabled: Boolean = false
+    val keepAliveEnabled: Boolean = false,
+    val updateRouteId: String = AppUpdater.ROUTE_ID_AUTO
 ) {
     val activeHost: String
         get() = when (mode) {
@@ -72,6 +74,13 @@ class GatewaySettingsRepository(context: Context, defaultRepo: String) {
         prefs.edit().putBoolean(KEY_KEEP_ALIVE, enabled).apply()
     }
 
+    fun setUpdateRouteId(routeId: String) {
+        val clean = routeId.trim().ifEmpty { AppUpdater.ROUTE_ID_AUTO }
+        val updated = _settings.value.copy(updateRouteId = clean)
+        _settings.value = updated
+        prefs.edit().putString(KEY_UPDATE_ROUTE_ID, clean).apply()
+    }
+
     private fun load(defaultRepo: String): GatewaySettings {
         val savedMode = prefs.getString(KEY_MODE, null)
             ?.let { runCatching { DataSourceMode.valueOf(it) }.getOrNull() }
@@ -82,12 +91,15 @@ class GatewaySettingsRepository(context: Context, defaultRepo: String) {
             ?: defaultRepo
         val savedMirror = prefs.getString(KEY_UPDATE_MIRROR, "") ?: ""
         val keepAlive = prefs.getBoolean(KEY_KEEP_ALIVE, false)
+        val savedRouteId = prefs.getString(KEY_UPDATE_ROUTE_ID, null)?.takeIf { it.isNotBlank() }
+            ?: AppUpdater.ROUTE_ID_AUTO
         return GatewaySettings(
             mode = savedMode,
             lanHost = savedLan,
             updateRepo = savedRepo,
             updateMirrorPrefix = savedMirror,
-            keepAliveEnabled = keepAlive
+            keepAliveEnabled = keepAlive,
+            updateRouteId = savedRouteId
         )
     }
 
@@ -98,5 +110,6 @@ class GatewaySettingsRepository(context: Context, defaultRepo: String) {
         private const val KEY_UPDATE_REPO = "update_repo"
         private const val KEY_UPDATE_MIRROR = "update_mirror"
         private const val KEY_KEEP_ALIVE = "keep_alive_enabled"
+        private const val KEY_UPDATE_ROUTE_ID = "update_route_id"
     }
 }

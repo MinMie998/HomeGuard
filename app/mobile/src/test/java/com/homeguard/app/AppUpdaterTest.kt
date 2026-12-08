@@ -1,6 +1,7 @@
 package com.homeguard.app
 
 import com.homeguard.app.update.AppUpdater
+import com.homeguard.app.update.RouteProbeResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -175,5 +176,95 @@ class AppUpdaterTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun buildCandidateRoutesPrependsAndDeduplicatesCustomPrefix() {
+        val defaultRoutes = AppUpdater.buildCandidateRoutes("")
+        assertEquals(6, defaultRoutes.size)
+        assertEquals("direct", defaultRoutes.first().id)
+
+        val withCustom = AppUpdater.buildCandidateRoutes("https://my-mirror.example.com")
+        assertEquals(7, withCustom.size)
+        assertEquals(AppUpdater.ROUTE_ID_CUSTOM, withCustom.first().id)
+        assertEquals("https://my-mirror.example.com/", withCustom.first().prefix)
+
+        val deduped = AppUpdater.buildCandidateRoutes("https://gh-proxy.com")
+        assertEquals(6, deduped.size)
+        assertEquals(AppUpdater.ROUTE_ID_CUSTOM, deduped.first().id)
+        assertFalse(deduped.drop(1).any { it.id == "ghproxy_com" })
+    }
+
+    @Test
+    fun sortProbeResultsAndResolveOrderedRoutesRespectVersionLatencyAndSelection() {
+        val routes = AppUpdater.buildCandidateRoutes("")
+        val direct = routes.first { it.id == "direct" }
+        val ghProxy = routes.first { it.id == "ghproxy_com" }
+        val ghFast = routes.first { it.id == "ghfast" }
+        val hk = routes.first { it.id == "ghproxy_hk" }
+
+        val sorted = AppUpdater.sortProbeResults(
+            listOf(
+                RouteProbeResult(direct, reachable = false, latencyMs = 120L, detail = "超时"),
+                RouteProbeResult(ghFast, reachable = true, latencyMs = 90L, latestTag = "app-v1.0.8"),
+                RouteProbeResult(ghProxy, reachable = true, latencyMs = 210L, latestTag = "app-v1.0.9"),
+                RouteProbeResult(hk, reachable = true, latencyMs = 150L, latestTag = "app-v1.0.9")
+            )
+        )
+        assertEquals(listOf("ghproxy_hk", "ghproxy_com", "ghfast", "direct"), sorted.map { it.route.id })
+
+        val probeMap = sorted.associateBy { it.route.id }
+        val autoOrder = AppUpdater.resolveOrderedRoutes(AppUpdater.ROUTE_ID_AUTO, "", probeMap)
+        assertEquals("ghproxy_hk", autoOrder.first().id)
+        assertEquals("direct", autoOrder.last().id)
+
+        val explicitOrder = AppUpdater.resolveOrderedRoutes("ghfast", "", probeMap)
+        assertEquals("ghfast", explicitOrder.first().id)
+        assertEquals("ghproxy_hk", explicitOrder[1].id)
+        assertEquals(6, explicitOrder.size)
+    }
+
+    @Test
+    fun shouldAbortForLowSpeedTriggersOnlyUnderStalledWithFallbackConditions() {
+        assertTrue(
+            AppUpdater.shouldAbortForLowSpeed(
+                elapsedMs = 6000L,
+                downloadedBytes = 30L * 1024L,
+                totalBytes = 2_200_000L,
+                hasFallbackRoute = true
+            )
+        )
+        assertFalse(
+            AppUpdater.shouldAbortForLowSpeed(
+                elapsedMs = 4500L,
+                downloadedBytes = 10L * 1024L,
+                totalBytes = 2_200_000L,
+                hasFallbackRoute = true
+            )
+        )
+        assertFalse(
+            AppUpdater.shouldAbortForLowSpeed(
+                elapsedMs = 6000L,
+                downloadedBytes = 300L * 1024L,
+                totalBytes = 2_200_000L,
+                hasFallbackRoute = true
+            )
+        )
+        assertFalse(
+            AppUpdater.shouldAbortForLowSpeed(
+                elapsedMs = 10_000L,
+                downloadedBytes = 1_900_000L,
+                totalBytes = 2_200_000L,
+                hasFallbackRoute = true
+            )
+        )
+        assertFalse(
+            AppUpdater.shouldAbortForLowSpeed(
+                elapsedMs = 8000L,
+                downloadedBytes = 20L * 1024L,
+                totalBytes = 2_200_000L,
+                hasFallbackRoute = false
+            )
+        )
     }
 }

@@ -11,21 +11,32 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 sealed class UpdateUiState {
     data object Idle : UpdateUiState()
     data object Checking : UpdateUiState()
-    data class UpToDate(val latestTag: String) : UpdateUiState()
-    data class Available(val release: ReleaseInfo) : UpdateUiState()
+    data class UpToDate(val latestTag: String, val routeLabel: String = "") : UpdateUiState()
+    data class Available(val release: ReleaseInfo, val routeLabel: String = "") : UpdateUiState()
     data class Downloading(
         val release: ReleaseInfo,
         val progress: Float,
         val downloadedBytes: Long,
         val totalBytes: Long,
         val bytesPerSecond: Long = 0L,
-        val threadsUsed: Int = 1
+        val threadsUsed: Int = 1,
+        val routeId: String = "",
+        val routeLabel: String = "",
+        val phaseText: String = ""
     ) : UpdateUiState()
-    data class ReadyToInstall(val release: ReleaseInfo, val apkFile: File, val hint: String? = null) : UpdateUiState()
+    data class ReadyToInstall(
+        val release: ReleaseInfo,
+        val apkFile: File,
+        val hint: String? = null,
+        val routeLabel: String = ""
+    ) : UpdateUiState()
     data class Error(val message: String) : UpdateUiState()
 }
 
@@ -41,23 +52,65 @@ class UpdateController(context: Context) {
     )
     val cacheBytes: StateFlow<Long> = _cacheBytes.asStateFlow()
 
+    private val _routeProbes = MutableStateFlow<Map<String, RouteProbeResult>>(emptyMap())
+    val routeProbes: StateFlow<Map<String, RouteProbeResult>> = _routeProbes.asStateFlow()
+
+    private val _isProbingRoutes = MutableStateFlow(false)
+    val isProbingRoutes: StateFlow<Boolean> = _isProbingRoutes.asStateFlow()
+
+    var lastAvailableRelease: ReleaseInfo? = null
+        private set
+
     private var activeJob: Job? = null
+    private var probeJob: Job? = null
+    private var activeDownloadCancel: AtomicBoolean? = null
+    private val downloadGeneration = AtomicLong(0L)
 
     fun refreshCacheSize() {
         _cacheBytes.value = runCatching { AppUpdater.getUpdateCacheSizeBytes(appContext) }.getOrDefault(0L)
     }
 
+    fun probeAllRoutes(repo: String, customPrefix: String) {
+        if (_isProbingRoutes.value) return
+        _isProbingRoutes.value = true
+        _routeProbes.value = emptyMap()
+        probeJob = scope.launch {
+            try {
+                AppUpdater.probeRoutes(repo, customPrefix) { res ->
+                    _routeProbes.value = _routeProbes.value + (res.route.id to res)
+                }
+            } catch (_: Exception) {
+                // Ignore invalid repo formatting etc.
+            } finally {
+                _isProbingRoutes.value = false
+            }
+        }
+    }
+
     fun checkUpdate(repo: String, mirrorPrefix: String) {
+        checkUpdate(repo, AppUpdater.ROUTE_ID_AUTO, mirrorPrefix)
+    }
+
+    fun checkUpdate(repo: String, selectedRouteId: String, customPrefix: String) {
         if (_state.value is UpdateUiState.Checking || _state.value is UpdateUiState.Downloading) return
         _state.value = UpdateUiState.Checking
         activeJob = scope.launch {
-            val res = runCatching { AppUpdater.fetchLatestRelease(repo, mirrorPrefix) }
+            val res = runCatching {
+                AppUpdater.fetchLatestReleaseMultiRoute(
+                    repo = repo,
+                    selectedRouteId = selectedRouteId,
+                    customPrefix = customPrefix,
+                    probeResults = _routeProbes.value
+                )
+            }
             _state.value = res.fold(
-                onSuccess = { release ->
+                onSuccess = { checked ->
+                    val release = checked.release
                     if (AppUpdater.isNewerVersion(release.tagName, BuildConfig.VERSION_NAME)) {
-                        UpdateUiState.Available(release)
+                        lastAvailableRelease = release
+                        UpdateUiState.Available(release, routeLabel = checked.route.label)
                     } else {
-                        UpdateUiState.UpToDate(release.tagName)
+                        UpdateUiState.UpToDate(release.tagName, routeLabel = checked.route.label)
                     }
                 },
                 onFailure = { err ->
@@ -68,36 +121,141 @@ class UpdateController(context: Context) {
     }
 
     fun startDownload(release: ReleaseInfo, mirrorPrefix: String) {
-        if (_state.value is UpdateUiState.Downloading) return
+        startDownload(release, AppUpdater.ROUTE_ID_AUTO, mirrorPrefix)
+    }
+
+    fun startDownload(release: ReleaseInfo, selectedRouteId: String, customPrefix: String) {
+        val orderedRoutes = AppUpdater.resolveOrderedRoutes(
+            selectedRouteId = selectedRouteId,
+            customPrefix = customPrefix,
+            probeResults = _routeProbes.value
+        )
+        startDownloadWithRouteList(release, orderedRoutes)
+    }
+
+    fun switchToNextRouteAndDownload(customPrefix: String) {
+        val current = _state.value as? UpdateUiState.Downloading ?: return
+        val baseOrdered = AppUpdater.resolveOrderedRoutes(
+            selectedRouteId = AppUpdater.ROUTE_ID_AUTO,
+            customPrefix = customPrefix,
+            probeResults = _routeProbes.value
+        )
+        val curIdx = baseOrdered.indexOfFirst { it.id == current.routeId }
+        val rotated = if (curIdx >= 0 && baseOrdered.size > 1) {
+            baseOrdered.drop(curIdx + 1) + baseOrdered.take(curIdx + 1)
+        } else {
+            baseOrdered
+        }
+        startDownloadWithRouteList(current.release, rotated)
+    }
+
+    fun cancelDownload() {
+        downloadGeneration.incrementAndGet()
+        activeDownloadCancel?.set(true)
+        activeDownloadCancel = null
+        activeJob?.cancel()
+        activeJob = null
+        runCatching {
+            AppUpdater.getUpdateDirs(appContext).forEach { dir ->
+                dir.listFiles()?.forEach { f ->
+                    if (f.isFile && f.name.endsWith(".part", ignoreCase = true)) {
+                        f.delete()
+                    }
+                }
+            }
+        }
+        refreshCacheSize()
+        _state.value = lastAvailableRelease?.let { UpdateUiState.Available(it) } ?: UpdateUiState.Idle
+    }
+
+    fun resolveBrowserDownloadUrl(
+        release: ReleaseInfo,
+        selectedRouteId: String,
+        customPrefix: String
+    ): String? {
+        val rawUrl = release.apkDownloadUrl?.takeIf { it.isNotBlank() } ?: return null
+        val bestRoute = AppUpdater.resolveOrderedRoutes(
+            selectedRouteId = selectedRouteId,
+            customPrefix = customPrefix,
+            probeResults = _routeProbes.value
+        ).firstOrNull()
+        return AppUpdater.applyMirrorPrefix(rawUrl, bestRoute?.prefix.orEmpty())
+    }
+
+    private fun startDownloadWithRouteList(release: ReleaseInfo, orderedRoutes: List<UpdateRoute>) {
         val url = release.apkDownloadUrl
         if (url.isNullOrBlank()) {
             _state.value = UpdateUiState.Error("最新 Release (${release.tagName}) 未附带 .apk 安装包")
             return
         }
-        _state.value = UpdateUiState.Downloading(release, 0f, 0L, release.apkSizeBytes)
+        lastAvailableRelease = release
+        activeDownloadCancel?.set(true)
+        activeJob?.cancel()
+
+        val gen = downloadGeneration.incrementAndGet()
+        val localCancel = AtomicBoolean(false)
+        activeDownloadCancel = localCancel
+
+        val firstRoute = orderedRoutes.firstOrNull()
+        _state.value = UpdateUiState.Downloading(
+            release = release,
+            progress = -1f,
+            downloadedBytes = 0L,
+            totalBytes = release.apkSizeBytes,
+            routeId = firstRoute?.id.orEmpty(),
+            routeLabel = firstRoute?.label.orEmpty(),
+            phaseText = firstRoute?.let { "正在连接 ${it.label}…" } ?: "准备下载…"
+        )
+
         activeJob = scope.launch {
-            val dl = runCatching {
-                val dest = AppUpdater.getUpdateApkFile(
-                    appContext,
-                    release.apkName ?: "HomeGuard-${release.versionClean}.apk"
-                )
-                AppUpdater.downloadApk(url, mirrorPrefix, dest) { p ->
-                    if (_state.value is UpdateUiState.Downloading) {
+            val dest = AppUpdater.getUpdateApkFile(
+                appContext,
+                release.apkName ?: "HomeGuard-${release.versionClean}.apk"
+            )
+            val dl = try {
+                val result = AppUpdater.downloadApkWithRoutes(
+                    downloadUrl = url,
+                    routes = orderedRoutes,
+                    destFile = dest,
+                    expectedSizeBytes = release.apkSizeBytes,
+                    isCancelled = { localCancel.get() || downloadGeneration.get() != gen }
+                ) { p ->
+                    if (downloadGeneration.get() == gen && !localCancel.get()) {
                         _state.value = UpdateUiState.Downloading(
                             release = release,
                             progress = p.progress,
                             downloadedBytes = p.downloadedBytes,
                             totalBytes = p.totalBytes,
                             bytesPerSecond = p.bytesPerSecond,
-                            threadsUsed = p.threadsUsed
+                            threadsUsed = p.threadsUsed,
+                            routeId = p.routeId,
+                            routeLabel = p.routeLabel,
+                            phaseText = p.phaseText
                         )
                     }
                 }
+                Result.success(result)
+            } catch (ce: CancellationException) {
+                Result.failure(ce)
+            } catch (err: Throwable) {
+                Result.failure(err)
+            }
+
+            if (downloadGeneration.get() != gen || localCancel.get()) {
+                return@launch
             }
             refreshCacheSize()
             _state.value = dl.fold(
-                onSuccess = { file -> UpdateUiState.ReadyToInstall(release, file) },
-                onFailure = { err -> UpdateUiState.Error(err.message ?: "下载失败") }
+                onSuccess = { res ->
+                    UpdateUiState.ReadyToInstall(release, res.file, routeLabel = res.route.label)
+                },
+                onFailure = { err ->
+                    if (err is CancellationException) {
+                        UpdateUiState.Available(release)
+                    } else {
+                        UpdateUiState.Error(err.message ?: "下载失败")
+                    }
+                }
             )
         }
     }

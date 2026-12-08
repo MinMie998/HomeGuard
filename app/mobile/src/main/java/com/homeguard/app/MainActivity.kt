@@ -456,6 +456,14 @@ class MainActivity : ComponentActivity() {
                         onSaveUpdateConfig = { repo, mirror ->
                             app.gatewaySettings.setUpdateConfig(repo, mirror)
                         },
+                        onSelectUpdateRoute = { routeId ->
+                            app.gatewaySettings.setUpdateRouteId(routeId)
+                        },
+                        onOpenExternalUrl = { url ->
+                            runCatching {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                        },
                         onOpenSetupPortal = ::openSetupPortal,
                         onClearLogs = { app.apduLogBus.clear() },
                         onExportLogs = { app.apduLogBus.exportText() }
