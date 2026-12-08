@@ -32,8 +32,15 @@ enum class InstallLaunchResult {
     FILE_MISSING
 }
 
+data class CleanupStats(
+    val deletedFiles: Int,
+    val freedBytes: Long
+)
+
 object AppUpdater {
     private const val MAX_REDIRECTS = 6
+    private const val ORPHAN_APK_MAX_AGE_MS = 24L * 3600_000L
+    private val SEMVER_REGEX = Regex("\\d+(?:\\.\\d+)+")
 
     fun normalizeVersion(raw: String): String {
         val trimmed = raw.trim()
@@ -130,11 +137,108 @@ object AppUpdater {
         }
     }
 
+    fun getUpdateDirs(context: Context): List<File> {
+        val dirs = mutableListOf<File>()
+        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.let { dirs.add(it) }
+        dirs.add(File(context.cacheDir, "updates"))
+        return dirs.distinctBy { it.absolutePath }
+    }
+
     fun getUpdateApkFile(context: Context, fileName: String = "HomeGuard-update.apk"): File {
         val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
             ?: File(context.cacheDir, "updates").apply { mkdirs() }
         if (!dir.exists()) dir.mkdirs()
         return File(dir, fileName)
+    }
+
+    fun cleanupUpdateDirectory(dir: File, keepFileName: String? = null): CleanupStats {
+        if (!dir.exists() || !dir.isDirectory) return CleanupStats(0, 0L)
+        var deleted = 0
+        var freed = 0L
+        dir.listFiles()?.forEach { file ->
+            if (!file.isFile) return@forEach
+            val lower = file.name.lowercase()
+            val isUpdateArtifact = lower.endsWith(".apk") || lower.endsWith(".part")
+            if (isUpdateArtifact && file.name != keepFileName) {
+                val len = file.length()
+                if (file.delete()) {
+                    deleted++
+                    freed += len
+                }
+            }
+        }
+        return CleanupStats(deleted, freed)
+    }
+
+    fun cleanupObsoleteApksInDir(
+        dir: File,
+        currentVersion: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): CleanupStats {
+        if (!dir.exists() || !dir.isDirectory) return CleanupStats(0, 0L)
+        var deleted = 0
+        var freed = 0L
+        dir.listFiles()?.forEach { file ->
+            if (!file.isFile) return@forEach
+            val lower = file.name.lowercase()
+            val shouldDelete = when {
+                lower.endsWith(".part") -> true
+                lower.endsWith(".apk") -> {
+                    val verMatch = SEMVER_REGEX.find(file.name)?.value
+                    if (verMatch != null) {
+                        compareVersions(verMatch, currentVersion) <= 0
+                    } else {
+                        (nowMs - file.lastModified()) > ORPHAN_APK_MAX_AGE_MS
+                    }
+                }
+                else -> false
+            }
+            if (shouldDelete) {
+                val len = file.length()
+                if (file.delete()) {
+                    deleted++
+                    freed += len
+                }
+            }
+        }
+        return CleanupStats(deleted, freed)
+    }
+
+    fun cleanupObsoleteApks(context: Context, currentVersion: String): CleanupStats {
+        var deleted = 0
+        var freed = 0L
+        for (dir in getUpdateDirs(context)) {
+            val stats = cleanupObsoleteApksInDir(dir, currentVersion)
+            deleted += stats.deletedFiles
+            freed += stats.freedBytes
+        }
+        return CleanupStats(deleted, freed)
+    }
+
+    fun cleanupAllCachedApks(context: Context): CleanupStats {
+        var deleted = 0
+        var freed = 0L
+        for (dir in getUpdateDirs(context)) {
+            val stats = cleanupUpdateDirectory(dir)
+            deleted += stats.deletedFiles
+            freed += stats.freedBytes
+        }
+        return CleanupStats(deleted, freed)
+    }
+
+    fun getUpdateCacheSizeBytes(context: Context): Long {
+        var total = 0L
+        for (dir in getUpdateDirs(context)) {
+            if (!dir.exists() || !dir.isDirectory) continue
+            dir.listFiles()?.forEach { file ->
+                if (!file.isFile) return@forEach
+                val lower = file.name.lowercase()
+                if (lower.endsWith(".apk") || lower.endsWith(".part")) {
+                    total += file.length()
+                }
+            }
+        }
+        return total
     }
 
     fun downloadApk(
@@ -143,6 +247,7 @@ object AppUpdater {
         destFile: File,
         onProgress: (progress: Float, downloaded: Long, total: Long) -> Unit
     ): File {
+        destFile.parentFile?.let { cleanupUpdateDirectory(it) }
         val effectiveUrl = applyMirrorPrefix(downloadUrl, mirrorPrefix)
         val tmpFile = File(destFile.parentFile, "${destFile.name}.part")
         val conn = openFollowingRedirects(

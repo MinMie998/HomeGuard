@@ -5,6 +5,7 @@ import com.homeguard.app.network.GatewayPoller
 import com.homeguard.app.network.GatewaySettingsRepository
 import com.homeguard.app.nfc.ApduLogBus
 import com.homeguard.app.nfc.CardRepository
+import com.homeguard.app.update.AppUpdater
 
 class HomeGuardApplication : Application() {
     lateinit var cardRepository: CardRepository
@@ -22,5 +23,8 @@ class HomeGuardApplication : Application() {
         apduLogBus = ApduLogBus()
         gatewaySettings = GatewaySettingsRepository(this, BuildConfig.GITHUB_REPO)
         gatewayPoller = GatewayPoller(gatewaySettings)
+        Thread {
+            runCatching { AppUpdater.cleanupObsoleteApks(this, BuildConfig.VERSION_NAME) }
+        }.start()
     }
 }

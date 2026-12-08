@@ -92,6 +92,7 @@ fun DiagScreen(
     var repoInput by remember(settings.updateRepo) { mutableStateOf(settings.updateRepo) }
     var mirrorInput by remember(settings.updateMirrorPrefix) { mutableStateOf(settings.updateMirrorPrefix) }
     var updateState by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
+    var cacheBytes by remember { mutableStateOf(AppUpdater.getUpdateCacheSizeBytes(context)) }
     var copiedNotice by remember { mutableStateOf(false) }
 
     Column(
@@ -284,6 +285,7 @@ fun DiagScreen(
                                     onSuccess = { file -> UpdateUiState.ReadyToInstall(release, file) },
                                     onFailure = { err -> UpdateUiState.Error(err.message ?: "下载失败") }
                                 )
+                                cacheBytes = AppUpdater.getUpdateCacheSizeBytes(context)
                             }
                         },
                         modifier = Modifier.weight(1f),
@@ -402,6 +404,44 @@ fun DiagScreen(
                     Text(text = st.message, fontSize = 11.sp, color = LabColors.Vermilion)
                 }
                 else -> Unit
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
+                color = LabColors.HairlineSoft
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val cacheText = if (cacheBytes > 0L) {
+                    "安装包缓存：${"%.2f".format(cacheBytes / (1024.0 * 1024.0))} MB（下载新包或升级启动时自动清理）"
+                } else {
+                    "安装包缓存：0 MB · 已自动清理"
+                }
+                Text(
+                    text = cacheText,
+                    style = MonoStyle.copy(fontSize = 10.sp),
+                    color = LabColors.InkMuted,
+                    modifier = Modifier.weight(1f)
+                )
+                if (cacheBytes > 0L && updateState !is UpdateUiState.Downloading) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "清理缓存",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = LabColors.Vermilion,
+                        modifier = Modifier.clickable {
+                            AppUpdater.cleanupAllCachedApks(context)
+                            cacheBytes = AppUpdater.getUpdateCacheSizeBytes(context)
+                            if (updateState is UpdateUiState.ReadyToInstall) {
+                                updateState = UpdateUiState.Idle
+                            }
+                        }
+                    )
+                }
             }
         }
 

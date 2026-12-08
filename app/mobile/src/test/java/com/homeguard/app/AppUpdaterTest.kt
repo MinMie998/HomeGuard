@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 class AppUpdaterTest {
     @Test
@@ -60,5 +62,49 @@ class AppUpdaterTest {
             "https://gh-proxy.com/$raw",
             AppUpdater.applyMirrorPrefix(raw, "https://gh-proxy.com/")
         )
+    }
+
+    @Test
+    fun cleanupObsoleteApksRemovesInstalledOlderAndPartFilesButKeepsPendingNewer() {
+        val dir = Files.createTempDirectory("hg-update-test").toFile()
+        try {
+            val oldApk = File(dir, "HomeGuard-v1.0.0.apk").apply { writeBytes(ByteArray(100)) }
+            val installedApk = File(dir, "HomeGuard-v1.0.1.apk").apply { writeBytes(ByteArray(200)) }
+            val newerApk = File(dir, "HomeGuard-v1.0.2.apk").apply { writeBytes(ByteArray(300)) }
+            val partFile = File(dir, "HomeGuard-v1.0.2.apk.part").apply { writeBytes(ByteArray(50)) }
+            val unrelated = File(dir, "keep.txt").apply { writeText("hello") }
+
+            val stats = AppUpdater.cleanupObsoleteApksInDir(dir, currentVersion = "1.0.1")
+            assertEquals(3, stats.deletedFiles)
+            assertEquals(350L, stats.freedBytes)
+            assertFalse(oldApk.exists())
+            assertFalse(installedApk.exists())
+            assertFalse(partFile.exists())
+            assertTrue(newerApk.exists())
+            assertTrue(unrelated.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cleanupUpdateDirectoryDeletesAllApksAndPartsOnly() {
+        val dir = Files.createTempDirectory("hg-update-all-test").toFile()
+        try {
+            val apk1 = File(dir, "HomeGuard-v1.0.1.apk").apply { writeBytes(ByteArray(120)) }
+            val apk2 = File(dir, "HomeGuard-v1.0.2.apk").apply { writeBytes(ByteArray(180)) }
+            val part = File(dir, "HomeGuard-v1.0.2.apk.part").apply { writeBytes(ByteArray(40)) }
+            val keep = File(dir, "keep.txt").apply { writeText("keep") }
+
+            val stats = AppUpdater.cleanupUpdateDirectory(dir)
+            assertEquals(3, stats.deletedFiles)
+            assertEquals(340L, stats.freedBytes)
+            assertFalse(apk1.exists())
+            assertFalse(apk2.exists())
+            assertFalse(part.exists())
+            assertTrue(keep.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }
