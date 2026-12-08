@@ -53,14 +53,16 @@ import com.homeguard.app.ui.theme.MonoStyle
 import com.homeguard.app.update.AppUpdater
 import com.homeguard.app.update.UpdateController
 import com.homeguard.app.update.UpdateUiState
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun DiagScreen(
     settings: GatewaySettings,
-    monitor: MonitorUiState,
+    monitorFlow: StateFlow<MonitorUiState>,
     apduLogs: List<ApduLogEntry>,
     updateController: UpdateController,
     lastCrashLog: String?,
+    systemExitReport: String?,
     onClearCrashLog: () -> Unit,
     onApplyLanHost: (String) -> Unit,
     onSaveUpdateConfig: (repo: String, mirror: String) -> Unit,
@@ -68,6 +70,7 @@ fun DiagScreen(
     onClearLogs: () -> Unit,
     onExportLogs: () -> String
 ) {
+    val monitor by monitorFlow.collectAsState()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
 
@@ -521,6 +524,35 @@ fun DiagScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .background(LabColors.VermilionSoft)
+                        .padding(8.dp)
+                )
+            }
+        }
+
+        if (!systemExitReport.isNullOrBlank()) {
+            LabPanel(
+                title = "系统进程退出诊断 (Android ExitInfo)",
+                subtitle = "含 Native 崩溃 / OOM / 冻结等系统级退出原因",
+                trailing = {
+                    Text(
+                        text = "复制诊断",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = LabColors.Cobalt,
+                        modifier = Modifier.clickable {
+                            runCatching { clipboard.setText(AnnotatedString(systemExitReport)) }
+                        }
+                    )
+                }
+            ) {
+                Text(
+                    text = systemExitReport,
+                    style = MonoStyle.copy(fontSize = 10.sp),
+                    color = LabColors.InkSecondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(LabColors.DraftingBg)
                         .padding(8.dp)
                 )
             }

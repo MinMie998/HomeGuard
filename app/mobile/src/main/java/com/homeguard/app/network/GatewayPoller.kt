@@ -31,6 +31,7 @@ class GatewayPoller(private val settingsRepo: GatewaySettingsRepository) {
 
     fun start() {
         if (pollJob?.isActive == true) return
+        var pollDelayMs = POLL_INTERVAL_MS
         pollJob = scope.launch {
             while (isActive) {
                 val cfg = settingsRepo.settings.value
@@ -47,6 +48,7 @@ class GatewayPoller(private val settingsRepo: GatewaySettingsRepository) {
                             lastSuccessMs = System.currentTimeMillis(),
                             rttMs = 1L
                         )
+                        pollDelayMs = POLL_INTERVAL_MS
                     }
                     DataSourceMode.AP_DIRECT, DataSourceMode.LAN_IP -> {
                         val host = cfg.activeHost
@@ -62,6 +64,7 @@ class GatewayPoller(private val settingsRepo: GatewaySettingsRepository) {
                                 lastSuccessMs = System.currentTimeMillis(),
                                 rttMs = rtt
                             )
+                            pollDelayMs = POLL_INTERVAL_MS
                         }.onFailure { err ->
                             // Per app/README.md: clear stale readings when offline
                             _state.value = MonitorUiState(
@@ -73,11 +76,12 @@ class GatewayPoller(private val settingsRepo: GatewaySettingsRepository) {
                                 lastSuccessMs = _state.value.lastSuccessMs,
                                 rttMs = null
                             )
+                            pollDelayMs = OFFLINE_BACKOFF_MS
                         }
                     }
                 }
-                // Serial polling: wait 350ms AFTER the previous request completes
-                delay(POLL_INTERVAL_MS)
+                // Serial polling: wait 350ms when online, or 1200ms backoff when offline
+                delay(pollDelayMs)
             }
         }
     }
@@ -89,5 +93,6 @@ class GatewayPoller(private val settingsRepo: GatewaySettingsRepository) {
 
     companion object {
         private const val POLL_INTERVAL_MS = 350L
+        private const val OFFLINE_BACKOFF_MS = 1200L
     }
 }

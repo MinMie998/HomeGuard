@@ -158,6 +158,8 @@ fun Door3DViewport(
         animationSpec = tween(durationMillis = 220),
         label = "doorPitch3d"
     )
+    val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 7f)) }
+    val sharedPath = remember { Path() }
 
     Box(modifier = modifier) {
         Canvas(
@@ -181,6 +183,7 @@ fun Door3DViewport(
         ) {
             val w = size.width
             val h = size.height
+            if (w <= 1f || h <= 1f) return@Canvas
             val cx = w * 0.50f
             val cy = h * 0.56f
             val scale = min(w, h) * 1.18f
@@ -222,7 +225,6 @@ fun Door3DViewport(
 
             // 2. Floor-plane ±15° threshold rays + swing sweep wedge around hinge
             val arcRadius = doorW * 1.04f
-            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))
             listOf(-15f, 15f).forEach { deg ->
                 val rad = degToRad(deg)
                 val pOrigin = project(toCamera(Vec3(hingeX, gY + 0.004f, 0f)))
@@ -239,24 +241,24 @@ fun Door3DViewport(
             }
 
             // Dotted arc spanning -15°..+15° on the floor
-            val thresholdArcPath = Path()
+            sharedPath.reset()
             for (step in 0..18) {
                 val deg = -15f + (30f * step / 18f)
                 val rad = degToRad(deg)
                 val pt = project(toCamera(Vec3(hingeX + arcRadius * cos(rad), gY + 0.004f, arcRadius * sin(rad))))
-                if (step == 0) thresholdArcPath.moveTo(pt.x, pt.y) else thresholdArcPath.lineTo(pt.x, pt.y)
+                if (step == 0) sharedPath.moveTo(pt.x, pt.y) else sharedPath.lineTo(pt.x, pt.y)
             }
             drawPath(
-                path = thresholdArcPath,
+                path = sharedPath,
                 color = LabColors.Vermilion.copy(alpha = 0.38f),
                 style = Stroke(width = 1.2.dp.toPx(), pathEffect = dashEffect)
             )
 
             // Active shaded wedge on floor for current turn angle
             if (turnDeg != null && kotlin.math.abs(animTurn) > 0.4f) {
-                val wedgePath = Path()
+                sharedPath.reset()
                 val hingeFloor = project(toCamera(Vec3(hingeX, gY + 0.003f, 0f)))
-                wedgePath.moveTo(hingeFloor.x, hingeFloor.y)
+                sharedPath.moveTo(hingeFloor.x, hingeFloor.y)
                 val steps = 16
                 for (i in 0..steps) {
                     val deg = animTurn * i / steps
@@ -270,11 +272,11 @@ fun Door3DViewport(
                             )
                         )
                     )
-                    wedgePath.lineTo(pt.x, pt.y)
+                    sharedPath.lineTo(pt.x, pt.y)
                 }
-                wedgePath.close()
+                sharedPath.close()
                 drawPath(
-                    path = wedgePath,
+                    path = sharedPath,
                     color = (if (isDoorOpen) LabColors.Vermilion else LabColors.Emerald).copy(alpha = 0.16f)
                 )
             }
@@ -309,7 +311,7 @@ fun Door3DViewport(
             )
 
             // Draw doorway frame
-            drawMesh(frameVerts.map(::toCamera), frameFaces, ::project)
+            drawMesh(frameVerts.map(::toCamera), frameFaces, sharedPath, ::project)
 
             // 4. Transform function for hinged smart door (pivots around left hinge x = hingeX)
             val rollR = degToRad(animRoll)
@@ -335,14 +337,13 @@ fun Door3DViewport(
                 var p = rotY(local, -turnR)
                 project(toCamera(Vec3(hingeX + p.x, gY + 0.002f, p.z)))
             }
-            val shadowPath = Path().apply {
-                moveTo(shadowPts[0].x, shadowPts[0].y)
-                lineTo(shadowPts[1].x, shadowPts[1].y)
-                lineTo(shadowPts[2].x, shadowPts[2].y)
-                lineTo(shadowPts[3].x, shadowPts[3].y)
-                close()
-            }
-            drawPath(shadowPath, color = Color(0xFF141619).copy(alpha = 0.14f))
+            sharedPath.reset()
+            sharedPath.moveTo(shadowPts[0].x, shadowPts[0].y)
+            sharedPath.lineTo(shadowPts[1].x, shadowPts[1].y)
+            sharedPath.lineTo(shadowPts[2].x, shadowPts[2].y)
+            sharedPath.lineTo(shadowPts[3].x, shadowPts[3].y)
+            sharedPath.close()
+            drawPath(sharedPath, color = Color(0xFF141619).copy(alpha = 0.14f))
 
             // 5. Smart Door Leaf + Smart Lock Assembly
             val doorLeafColor = when {
@@ -383,7 +384,7 @@ fun Door3DViewport(
                 Color(0xFFB8BEC6), LabColors.InkPrimary, 0.9.dp.toPx()
             )
 
-            drawMesh(doorVerts.map(::transformDoorPoint), doorFaces, ::project)
+            drawMesh(doorVerts.map(::transformDoorPoint), doorFaces, sharedPath, ::project)
 
             // Recessed architectural molding inset & status LED on front face
             val insetPts = listOf(
@@ -392,15 +393,14 @@ fun Door3DViewport(
                 Vec3(doorW * 0.68f, gY + doorH * 0.88f, doorThick * 0.5f + 0.003f),
                 Vec3(doorW * 0.12f, gY + doorH * 0.88f, doorThick * 0.5f + 0.003f)
             ).map { project(transformDoorPoint(it)) }
-            val insetPath = Path().apply {
-                moveTo(insetPts[0].x, insetPts[0].y)
-                lineTo(insetPts[1].x, insetPts[1].y)
-                lineTo(insetPts[2].x, insetPts[2].y)
-                lineTo(insetPts[3].x, insetPts[3].y)
-                close()
-            }
+            sharedPath.reset()
+            sharedPath.moveTo(insetPts[0].x, insetPts[0].y)
+            sharedPath.lineTo(insetPts[1].x, insetPts[1].y)
+            sharedPath.lineTo(insetPts[2].x, insetPts[2].y)
+            sharedPath.lineTo(insetPts[3].x, insetPts[3].y)
+            sharedPath.close()
             drawPath(
-                path = insetPath,
+                path = sharedPath,
                 color = doorEdgeColor.copy(alpha = 0.35f),
                 style = Stroke(width = 1.dp.toPx())
             )
@@ -542,6 +542,7 @@ private fun CameraPresetChip(
 private fun DrawScope.drawMesh(
     vertsCam: List<Vec3>,
     faces: List<DoorFaceSpec>,
+    sharedPath: Path,
     project: (Vec3) -> ProjectedPt
 ) {
     val verts2d = vertsCam.map(project)
@@ -570,14 +571,13 @@ private fun DrawScope.drawMesh(
         val p1 = verts2d[f.i1]
         val p2 = verts2d[f.i2]
         val p3 = verts2d[f.i3]
-        val path = Path().apply {
-            moveTo(p0.x, p0.y)
-            lineTo(p1.x, p1.y)
-            lineTo(p2.x, p2.y)
-            lineTo(p3.x, p3.y)
-            close()
-        }
-        drawPath(path, color = fillCol)
-        drawPath(path, color = f.strokeColor, style = Stroke(width = f.strokeWidthPx))
+        sharedPath.reset()
+        sharedPath.moveTo(p0.x, p0.y)
+        sharedPath.lineTo(p1.x, p1.y)
+        sharedPath.lineTo(p2.x, p2.y)
+        sharedPath.lineTo(p3.x, p3.y)
+        sharedPath.close()
+        drawPath(sharedPath, color = fillCol)
+        drawPath(sharedPath, color = f.strokeColor, style = Stroke(width = f.strokeWidthPx))
     }
 }

@@ -66,15 +66,18 @@ class MainActivity : ComponentActivity() {
     private val hceComponent by lazy { ComponentName(this, HomeGuardHceService::class.java) }
 
     private var selectedTab by mutableIntStateOf(0)
+    private var isResumed by mutableStateOf(false)
     private var nfcStatus by mutableStateOf(NfcHardwareStatus.NO_NFC)
     private var deepLinkNotice by mutableStateOf<String?>(null)
     private var lastCrashLog by mutableStateOf<String?>(null)
+    private var systemExitReport by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         nfcAdapter = runCatching { NfcAdapter.getDefaultAdapter(this) }.getOrNull()
         cardEmulation = nfcAdapter?.let { runCatching { CardEmulation.getInstance(it) }.getOrNull() }
         lastCrashLog = runCatching { CrashRecorder.getLastCrash(this) }.getOrNull()
+        systemExitReport = runCatching { CrashRecorder.getSystemExitDiagnostics(this) }.getOrNull()
         runCatching { handleIncomingIntent(intent) }
         refreshNfcStatus()
 
@@ -93,8 +96,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        isResumed = true
         refreshNfcStatus()
-        app.gatewayPoller.start()
+        if (selectedTab != 0) {
+            app.gatewayPoller.start()
+        }
         if (nfcStatus == NfcHardwareStatus.READY) {
             runCatching { cardEmulation?.setPreferredService(this, hceComponent) }
         }
@@ -102,6 +108,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        isResumed = false
         runCatching { cardEmulation?.unsetPreferredService(this) }
         app.gatewayPoller.stop()
     }
@@ -165,7 +172,14 @@ class MainActivity : ComponentActivity() {
         val apduLogs by app.apduLogBus.entries.collectAsState()
         val lastTapEvent by app.apduLogBus.lastTapEvent.collectAsState()
         val settings by app.gatewaySettings.settings.collectAsState()
-        val monitorState by app.gatewayPoller.state.collectAsState()
+
+        LaunchedEffect(selectedTab, isResumed) {
+            if (isResumed && selectedTab != 0) {
+                app.gatewayPoller.start()
+            } else {
+                app.gatewayPoller.stop()
+            }
+        }
 
         LaunchedEffect(lastTapEvent?.eventId) {
             if (lastTapEvent != null) {
@@ -317,15 +331,16 @@ class MainActivity : ComponentActivity() {
                     )
                     1 -> MonitorScreen(
                         settings = settings,
-                        monitor = monitorState,
+                        monitorFlow = app.gatewayPoller.state,
                         onSelectMode = { app.gatewaySettings.setMode(it) }
                     )
                     else -> DiagScreen(
                         settings = settings,
-                        monitor = monitorState,
+                        monitorFlow = app.gatewayPoller.state,
                         apduLogs = apduLogs,
                         updateController = app.updateController,
                         lastCrashLog = lastCrashLog,
+                        systemExitReport = systemExitReport,
                         onClearCrashLog = {
                             CrashRecorder.clear(this@MainActivity)
                             lastCrashLog = null

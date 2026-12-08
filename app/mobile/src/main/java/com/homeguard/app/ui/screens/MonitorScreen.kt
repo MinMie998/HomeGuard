@@ -3,6 +3,7 @@ package com.homeguard.app.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,16 +21,19 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,19 +41,23 @@ import com.homeguard.app.network.DataSourceMode
 import com.homeguard.app.network.GatewaySettings
 import com.homeguard.app.network.MonitorUiState
 import com.homeguard.app.ui.components.Door3DViewport
+import com.homeguard.app.ui.components.EntrywayDoorViewport
 import com.homeguard.app.ui.components.LabPanel
 import com.homeguard.app.ui.components.SegmentedBar
 import com.homeguard.app.ui.components.StatusPill
 import com.homeguard.app.ui.theme.LabColors
 import com.homeguard.app.ui.theme.MonoStyle
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.abs
 
 @Composable
 fun MonitorScreen(
     settings: GatewaySettings,
-    monitor: MonitorUiState,
+    monitorFlow: StateFlow<MonitorUiState>,
     onSelectMode: (DataSourceMode) -> Unit
 ) {
+    val monitor by monitorFlow.collectAsState()
+    var useEntrywayView by remember { mutableStateOf(true) }
     val snap = monitor.snapshot
     val stmConnected = snap?.connection?.connected == true
     val modes = DataSourceMode.entries
@@ -166,10 +174,10 @@ fun MonitorScreen(
             }
         }
 
-        // Card 1: Interactive 3D Hinged Smart Door Studio
+        // Card 1: 2.5D Warm Entryway / Interactive 3D Door Viewport
         LabPanel(
-            title = "3D 门体姿态视窗 (MPU6050)",
-            subtitle = "单指拖曳换视角 · 真铰链开合 · ±15° 阈值",
+            title = if (useEntrywayView) "实景玄关门状态 (MPU6050)" else "3D 门体姿态视窗 (MPU6050)",
+            subtitle = if (useEntrywayView) "±8° 关门 · ≥15° 红光告警" else "单指拖曳换视角 · 真铰链开合",
             trailing = {
                 val (badgeText, badgeColor, badgeBg) = when {
                     !stmConnected -> Triple("离线", LabColors.InkMuted, LabColors.ChassisBg)
@@ -179,23 +187,50 @@ fun MonitorScreen(
                     turnDeg != null -> Triple("关门/微动", LabColors.Emerald, LabColors.EmeraldSoft)
                     else -> Triple("等待参考零点", LabColors.Amber, LabColors.AmberSoft)
                 }
-                StatusPill(text = badgeText, accent = badgeColor, softBg = badgeBg)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StatusPill(text = badgeText, accent = badgeColor, softBg = badgeBg)
+                    StatusPill(
+                        text = if (useEntrywayView) "切3D" else "切实景",
+                        accent = LabColors.Cobalt,
+                        softBg = LabColors.CobaltSoft,
+                        showDot = false,
+                        onClick = { useEntrywayView = !useEntrywayView }
+                    )
+                }
             }
         ) {
-            Door3DViewport(
-                turnDeg = turnDeg,
-                rollDeg = angles?.roll,
-                pitchDeg = angles?.pitch,
-                imuStatus = if (stmConnected) (snap?.imuStatus ?: "unknown") else "offline",
-                calibrationPercent = imu?.calibrationPercent ?: 0,
-                isDoorOpen = doorOpenAlert,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(232.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(LabColors.DraftingBg)
-                    .border(1.dp, LabColors.HairlineSoft, RoundedCornerShape(10.dp))
-            )
+            if (useEntrywayView) {
+                EntrywayDoorViewport(
+                    turnDeg = turnDeg,
+                    imuStatus = if (stmConnected) (snap?.imuStatus ?: "unknown") else "offline",
+                    calibrationPercent = imu?.calibrationPercent ?: 0,
+                    isDoorOpen = doorOpenAlert,
+                    stmConnected = stmConnected,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(256.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, LabColors.HairlineSoft, RoundedCornerShape(10.dp))
+                )
+            } else {
+                Door3DViewport(
+                    turnDeg = turnDeg,
+                    rollDeg = angles?.roll,
+                    pitchDeg = angles?.pitch,
+                    imuStatus = if (stmConnected) (snap?.imuStatus ?: "unknown") else "offline",
+                    calibrationPercent = imu?.calibrationPercent ?: 0,
+                    isDoorOpen = doorOpenAlert,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(256.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LabColors.DraftingBg)
+                        .border(1.dp, LabColors.HairlineSoft, RoundedCornerShape(10.dp))
+                )
+            }
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -393,7 +428,9 @@ private fun UltrasonicRulerCanvas(
     nearAlarm: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val thresholdDash = remember { PathEffect.dashPathEffect(floatArrayOf(6f, 5f)) }
     Canvas(modifier = modifier) {
+        if (size.width <= 1f || size.height <= 1f) return@Canvas
         val pad = 14.dp.toPx()
         val usableW = (size.width - pad * 2).coerceAtLeast(1f)
         val maxMm = 1000f
@@ -434,7 +471,7 @@ private fun UltrasonicRulerCanvas(
             start = Offset(alarmX, 6.dp.toPx()),
             end = Offset(alarmX, size.height - 6.dp.toPx()),
             strokeWidth = 1.6.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
+            pathEffect = thresholdDash
         )
 
         // Live target needle
