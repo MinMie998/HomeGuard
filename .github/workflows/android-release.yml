@@ -117,6 +117,11 @@ jobs:
             -PappVersionCode="${{ steps.ver.outputs.version_code }}"
 
       - name: Verify APK signature and prepare release assets
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          VERSION_CODE: ${{ steps.ver.outputs.version_code }}
+          NOTES: ${{ github.event.inputs.release_notes }}
         shell: bash
         run: |
           APK_SRC="app/mobile/build/outputs/apk/release/mobile-release.apk"
@@ -129,10 +134,35 @@ jobs:
             echo "::warning::apksigner not found under ANDROID_HOME/build-tools"
           fi
 
-          APK_OUT="$RUNNER_TEMP/HomeGuard-v${{ steps.ver.outputs.version }}.apk"
+          APK_NAME="HomeGuard-v${VERSION}.apk"
+          APK_OUT="$RUNNER_TEMP/${APK_NAME}"
           cp "$APK_SRC" "$APK_OUT"
-          (cd "$RUNNER_TEMP" && sha256sum "HomeGuard-v${{ steps.ver.outputs.version }}.apk" > SHA256SUMS.txt)
+          (cd "$RUNNER_TEMP" && sha256sum "${APK_NAME}" > SHA256SUMS.txt)
           cat "$RUNNER_TEMP/SHA256SUMS.txt"
+
+          APK_SIZE="$(stat -c %s "$APK_OUT")"
+          APK_SHA="$(awk '{print $1}' "$RUNNER_TEMP/SHA256SUMS.txt")"
+          REPO="${{ github.repository }}"
+
+          python3 - "$RUNNER_TEMP/latest.json" "$TAG" "$VERSION" "$VERSION_CODE" "$APK_NAME" "$APK_SIZE" "$APK_SHA" "$REPO" "$NOTES" <<'PY'
+          import json, sys
+          out_path, tag, ver, ver_code, apk_name, apk_size, apk_sha, repo, notes = sys.argv[1:10]
+          manifest = {
+              "tag_name": tag,
+              "version": ver,
+              "version_code": int(ver_code),
+              "title": f"HomeGuard Mobile v{ver}",
+              "notes": notes or f"HomeGuard Mobile v{ver} 自动签名发布版",
+              "apk_name": apk_name,
+              "apk_url": f"https://github.com/{repo}/releases/download/{tag}/{apk_name}",
+              "apk_size": int(apk_size),
+              "sha256": apk_sha,
+              "html_url": f"https://github.com/{repo}/releases/tag/{tag}",
+          }
+          with open(out_path, "w", encoding="utf-8") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+          PY
+          cat "$RUNNER_TEMP/latest.json"
 
       - name: Clean up temporary keystore
         if: always()
@@ -150,19 +180,20 @@ jobs:
         run: |
           APK_OUT="$RUNNER_TEMP/HomeGuard-v${VERSION}.apk"
           SUM_OUT="$RUNNER_TEMP/SHA256SUMS.txt"
+          MANIFEST_OUT="$RUNNER_TEMP/latest.json"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_OUT" "$SUM_OUT" --clobber
+            gh release upload "$TAG" "$APK_OUT" "$SUM_OUT" "$MANIFEST_OUT" --clobber
             gh release edit "$TAG" --title "HomeGuard Mobile v${VERSION}" --latest
           else
             if [[ -n "$NOTES" ]]; then
-              gh release create "$TAG" "$APK_OUT" "$SUM_OUT" \
+              gh release create "$TAG" "$APK_OUT" "$SUM_OUT" "$MANIFEST_OUT" \
                 --target "${{ github.sha }}" \
                 --title "HomeGuard Mobile v${VERSION}" \
                 --notes "$NOTES" \
                 --latest
             else
-              gh release create "$TAG" "$APK_OUT" "$SUM_OUT" \
+              gh release create "$TAG" "$APK_OUT" "$SUM_OUT" "$MANIFEST_OUT" \
                 --target "${{ github.sha }}" \
                 --title "HomeGuard Mobile v${VERSION}" \
                 --generate-notes \

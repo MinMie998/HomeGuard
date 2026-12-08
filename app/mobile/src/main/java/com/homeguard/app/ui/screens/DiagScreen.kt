@@ -231,7 +231,7 @@ fun DiagScreen(
                         updateState = UpdateUiState.Checking
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
-                                runCatching { AppUpdater.fetchLatestRelease(repoInput) }
+                                runCatching { AppUpdater.fetchLatestRelease(repoInput, mirrorInput) }
                             }
                             updateState = res.fold(
                                 onSuccess = { release ->

@@ -4,6 +4,7 @@ import com.homeguard.app.update.AppUpdater
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -48,6 +49,46 @@ class AppUpdaterTest {
         assertEquals("HomeGuard-v1.1.0.apk", release.apkName)
         assertEquals(5242880L, release.apkSizeBytes)
         assertTrue(release.apkDownloadUrl!!.endsWith("HomeGuard-v1.1.0.apk"))
+    }
+
+    @Test
+    fun parsesLatestManifestJsonWithoutGithubApi() {
+        val manifest = """
+            {
+              "tag_name": "app-v1.0.3",
+              "version": "1.0.3",
+              "version_code": 10003,
+              "title": "HomeGuard Mobile v1.0.3",
+              "notes": "免 API 限流检查更新",
+              "apk_name": "HomeGuard-v1.0.3.apk",
+              "apk_url": "https://github.com/MinMie998/HomeGuard/releases/download/app-v1.0.3/HomeGuard-v1.0.3.apk",
+              "apk_size": 19450000,
+              "html_url": "https://github.com/MinMie998/HomeGuard/releases/tag/app-v1.0.3"
+            }
+        """.trimIndent()
+
+        val release = AppUpdater.parseLatestManifestJson(manifest)
+        assertNotNull(release)
+        assertEquals("app-v1.0.3", release!!.tagName)
+        assertEquals("1.0.3", release.versionClean)
+        assertEquals("HomeGuard-v1.0.3.apk", release.apkName)
+        assertEquals(19450000L, release.apkSizeBytes)
+        assertEquals("免 API 限流检查更新", release.notes)
+        assertTrue(release.apkDownloadUrl!!.endsWith("HomeGuard-v1.0.3.apk"))
+    }
+
+    @Test
+    fun parsesRedirectTagFromReleasesLatestLocation() {
+        assertEquals(
+            "app-v1.0.3",
+            AppUpdater.parseRedirectTag("https://github.com/MinMie998/HomeGuard/releases/tag/app-v1.0.3")
+        )
+        assertEquals(
+            "app-v1.0.3",
+            AppUpdater.parseRedirectTag("https://github.com/MinMie998/HomeGuard/releases/tag/app-v1.0.3/")
+        )
+        assertNull(AppUpdater.parseRedirectTag("https://github.com/MinMie998/HomeGuard/releases"))
+        assertNull(AppUpdater.parseRedirectTag(null))
     }
 
     @Test

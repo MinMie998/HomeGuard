@@ -106,9 +106,104 @@ object AppUpdater {
         )
     }
 
-    fun fetchLatestRelease(repo: String): ReleaseInfo {
+    fun parseLatestManifestJson(jsonText: String): ReleaseInfo? {
+        val root = MiniJson.parse(jsonText) as? JsonValue.Obj ?: return null
+        val tagName = root.str("tag_name") ?: return null
+        val verClean = root.str("version")?.takeIf { it.isNotBlank() } ?: normalizeVersion(tagName)
+        val title = root.str("title")?.takeIf { it.isNotBlank() } ?: tagName
+        val notes = root.str("notes") ?: ""
+        val apkName = root.str("apk_name")
+        val apkUrl = root.str("apk_url")
+        val apkSize = root.long("apk_size") ?: 0L
+        val htmlUrl = root.str("html_url") ?: ""
+
+        return ReleaseInfo(
+            tagName = tagName,
+            versionClean = verClean,
+            title = title,
+            notes = notes,
+            apkName = apkName,
+            apkDownloadUrl = apkUrl,
+            apkSizeBytes = apkSize,
+            htmlUrl = htmlUrl
+        )
+    }
+
+    fun parseRedirectTag(locationHeader: String?): String? {
+        val raw = locationHeader?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val clean = raw.substringBefore('?').substringBefore('#').trimEnd('/')
+        val marker = "/releases/tag/"
+        val idx = clean.indexOf(marker)
+        if (idx < 0) return null
+        return clean.substring(idx + marker.length).takeIf { it.isNotEmpty() && !it.contains('/') }
+    }
+
+    fun fetchLatestRelease(repo: String, mirrorPrefix: String = ""): ReleaseInfo {
         val cleanRepo = repo.trim().removePrefix("https://github.com/").trim('/')
         require(cleanRepo.contains('/')) { "GitHub 仓库格式应为 owner/repo" }
+
+        // Tier 1: Direct release asset manifest latest.json (zero API quota, works via mirror)
+        val manifestRawUrl = "https://github.com/$cleanRepo/releases/latest/download/latest.json"
+        val manifestUrl = applyMirrorPrefix(manifestRawUrl, mirrorPrefix)
+        runCatching {
+            val conn = openFollowingRedirects(
+                urlString = manifestUrl,
+                headers = mapOf(
+                    "Accept" to "application/json",
+                    "User-Agent" to "HomeGuard-Android"
+                ),
+                connectTimeoutMs = 8000,
+                readTimeoutMs = 15000
+            )
+            try {
+                if (conn.responseCode in 200..299) {
+                    val body = BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use {
+                        it.readText()
+                    }
+                    parseLatestManifestJson(body)?.let { return it }
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        // Tier 2: Web 302 redirect from /releases/latest (also zero API rate-limit)
+        runCatching {
+            val latestWebUrl = "https://github.com/$cleanRepo/releases/latest"
+            val conn = (URL(latestWebUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = false
+                connectTimeout = 8000
+                readTimeout = 15000
+                useCaches = false
+                setRequestProperty("User-Agent", "HomeGuard-Android")
+            }
+            try {
+                val code = conn.responseCode
+                if (code in listOf(301, 302, 303, 307, 308)) {
+                    val location = conn.getHeaderField("Location")
+                    val tag = parseRedirectTag(location)
+                    if (tag != null) {
+                        val ver = normalizeVersion(tag)
+                        val apkName = "HomeGuard-v$ver.apk"
+                        return ReleaseInfo(
+                            tagName = tag,
+                            versionClean = ver,
+                            title = "HomeGuard Mobile v$ver",
+                            notes = "",
+                            apkName = apkName,
+                            apkDownloadUrl = "https://github.com/$cleanRepo/releases/download/$tag/$apkName",
+                            apkSizeBytes = 0L,
+                            htmlUrl = "https://github.com/$cleanRepo/releases/tag/$tag"
+                        )
+                    }
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        // Tier 3: Legacy GitHub REST API fallback
         val apiUrl = "https://api.github.com/repos/$cleanRepo/releases/latest"
         val conn = openFollowingRedirects(
             urlString = apiUrl,
@@ -116,11 +211,14 @@ object AppUpdater {
                 "Accept" to "application/vnd.github+json",
                 "User-Agent" to "HomeGuard-Android"
             ),
-            connectTimeoutMs = 5000,
-            readTimeoutMs = 8000
+            connectTimeoutMs = 8000,
+            readTimeoutMs = 15000
         )
         try {
             val code = conn.responseCode
+            if (code == 403) {
+                throw IllegalStateException("GitHub API 限流（当前 VPN 共享 IP 配额耗尽，HTTP 403），请切换 VPN 节点或填写加速前缀")
+            }
             if (code == 404) {
                 throw IllegalStateException("仓库尚无已发布的 Release（HTTP 404）")
             }
