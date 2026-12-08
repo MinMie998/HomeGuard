@@ -1,0 +1,26 @@
+package com.homeguard.app
+
+import android.app.Application
+import com.homeguard.app.network.GatewayPoller
+import com.homeguard.app.network.GatewaySettingsRepository
+import com.homeguard.app.nfc.ApduLogBus
+import com.homeguard.app.nfc.CardRepository
+
+class HomeGuardApplication : Application() {
+    lateinit var cardRepository: CardRepository
+        private set
+    lateinit var apduLogBus: ApduLogBus
+        private set
+    lateinit var gatewaySettings: GatewaySettingsRepository
+        private set
+    lateinit var gatewayPoller: GatewayPoller
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        cardRepository = CardRepository(this)
+        apduLogBus = ApduLogBus()
+        gatewaySettings = GatewaySettingsRepository(this, BuildConfig.GITHUB_REPO)
+        gatewayPoller = GatewayPoller(gatewaySettings)
+    }
+}

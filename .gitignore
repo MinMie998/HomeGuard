@@ -39,3 +39,11 @@
 /stm32/Projects/HomeGuard_F429/PcSimulator/upstream/lvgl/examples/
 /stm32/Projects/HomeGuard_F429/PcSimulator/upstream/lvgl/scripts/
 /stm32/Projects/HomeGuard_F429/PcSimulator/upstream/lvgl/src/libs/freetype/arial.ttf
+
+# Android 手机端与编辑器本机文件
+app/local.properties
+app/.gradle/
+**/.vscode/
+*.keystore
+*.jks
+
