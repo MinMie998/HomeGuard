@@ -2,6 +2,8 @@
 
 `HomeGuard_F429_Binary` 固件通过 USART1 输出。串口为 115200 8N1，PA9 TX 接 3.3 V USB 转串口的 RX，设备与转串口模块共地。帧由 STM32 单向发出，PA10 预留。选择文本构建目标 `HomeGuard_F429` 时，同一串口输出人可读日志。
 
+在 Keil 的裸机 LVGL 文本和二进制目标中，`HOMEGUARD_ESP32_GATEWAY` 还把 v1 二进制帧从 UART5 的 PC12 TX 发送给 ESP32-S3。串口同为 115200 8N1。PA9 的输出模式仍由 `HOMEGUARD_BINARY_TELEMETRY` 决定。 [ESP32 接线和 API](../../../../esp32/README.md)
+
 ## 帧结构
 
 所有多字节字段使用小端序。有符号字段采用二进制补码。

@@ -336,7 +336,7 @@
             <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls></MiscControls>
-              <Define>USE_STDPERIPH_DRIVER,STM32F429_439xx,USE_DEFAULT_TIMEOUT_CALLBACK,USE_TIMEOUT_USER_CALLBACK,LV_CONF_INCLUDE_SIMPLE,HOMEGUARD_PERF_MONITOR=1</Define>
+              <Define>USE_STDPERIPH_DRIVER,STM32F429_439xx,USE_DEFAULT_TIMEOUT_CALLBACK,USE_TIMEOUT_USER_CALLBACK,LV_CONF_INCLUDE_SIMPLE,HOMEGUARD_PERF_MONITOR=1,HOMEGUARD_ESP32_GATEWAY</Define>
               <Undefine></Undefine>
               <IncludePath>..\UI\Lvgl;..\PcSimulator\upstream\lvgl;..\PcSimulator;..\App;..\UI;..\Core;..\Comm;.\..\..\..\Libraries\CMSIS\Device\ST\STM32F4xx\Include;.\..\..\..\Libraries\CMSIS\Include;.\..\..\..\Libraries\STM32F4xx_StdPeriph_Driver\inc;.\..\..\..\Utilities\STM32F429I-Discovery;..\BSP;..\PcSimulator\upstream\lvgl\src\core</IncludePath>
             </VariousControls>
@@ -2299,7 +2299,7 @@
             <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls></MiscControls>
-              <Define>USE_STDPERIPH_DRIVER,STM32F429_439xx,USE_DEFAULT_TIMEOUT_CALLBACK,USE_TIMEOUT_USER_CALLBACK,LV_CONF_INCLUDE_SIMPLE,HOMEGUARD_BINARY_TELEMETRY</Define>
+              <Define>USE_STDPERIPH_DRIVER,STM32F429_439xx,USE_DEFAULT_TIMEOUT_CALLBACK,USE_TIMEOUT_USER_CALLBACK,LV_CONF_INCLUDE_SIMPLE,HOMEGUARD_BINARY_TELEMETRY,HOMEGUARD_ESP32_GATEWAY</Define>
               <Undefine></Undefine>
               <IncludePath>..\UI\Lvgl;..\PcSimulator\upstream\lvgl;..\PcSimulator;..\App;..\UI;..\Core;..\Comm;.\..\..\..\Libraries\CMSIS\Device\ST\STM32F4xx\Include;.\..\..\..\Libraries\CMSIS\Include;.\..\..\..\Libraries\STM32F4xx_StdPeriph_Driver\inc;.\..\..\..\Utilities\STM32F429I-Discovery;..\BSP;..\PcSimulator\upstream\lvgl\src\core</IncludePath>
             </VariousControls>

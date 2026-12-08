@@ -1,0 +1,8 @@
+menu "HomeGuard gateway"
+
+config HG_UART_RX_GPIO
+    int "ESP32-S3 UART1 RX GPIO"
+    range 0 48
+    default 18
+
+endmenu

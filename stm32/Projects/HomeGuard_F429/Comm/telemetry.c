@@ -1,6 +1,10 @@
 #include "telemetry.h"
 
-#ifdef HOMEGUARD_BINARY_TELEMETRY
+#if defined(HOMEGUARD_BINARY_TELEMETRY) || defined(HOMEGUARD_ESP32_GATEWAY)
+#define TELEMETRY_ENCODE_FRAMES
+#endif
+
+#ifdef TELEMETRY_ENCODE_FRAMES
 
 #include "stm32f4xx_it.h"
 #include "uart.h"
@@ -65,17 +69,22 @@ static void SendFrame(uint8_t type, const uint8_t *payload, uint8_t length)
         frame[FRAME_HEADER + offset] = payload[offset];
     }
     PutU16(&frame[FRAME_HEADER + length], ComputeCrc(frame + 2, FRAME_HEADER - 2U + length));
+#ifdef HOMEGUARD_ESP32_GATEWAY
+    Uart_GatewayQueue(frame, FRAME_HEADER + length + 2U);
+#endif
+#ifdef HOMEGUARD_BINARY_TELEMETRY
     Uart_Write(frame, FRAME_HEADER + length + 2U);
+#endif
 }
 
-void Telemetry_Event(TelemetryEvent event)
+static void SendEvent(TelemetryEvent event)
 {
     const uint8_t payload = (uint8_t)event;
 
     SendFrame(MESSAGE_EVENT, &payload, 1U);
 }
 
-void Telemetry_Range(HcSr04Result result, uint32_t distanceMm)
+static void SendRange(HcSr04Result result, uint32_t distanceMm)
 {
     uint8_t payload[3];
 
@@ -88,7 +97,7 @@ void Telemetry_Range(HcSr04Result result, uint32_t distanceMm)
     SendFrame(MESSAGE_RANGE, payload, sizeof payload);
 }
 
-void Telemetry_Imu(const Mpu6050Sample *sample, const ImuMotion *motion)
+static void SendImu(const Mpu6050Sample *sample, const ImuMotion *motion)
 {
     uint8_t payload[26];
 
@@ -107,7 +116,7 @@ void Telemetry_Imu(const Mpu6050Sample *sample, const ImuMotion *motion)
     SendFrame(MESSAGE_IMU, payload, sizeof payload);
 }
 
-void Telemetry_ImuBias(const ImuMotion *motion)
+static void SendImuBias(const ImuMotion *motion)
 {
     uint8_t payload[12];
 
@@ -117,7 +126,7 @@ void Telemetry_ImuBias(const ImuMotion *motion)
     SendFrame(MESSAGE_IMU_BIAS, payload, sizeof payload);
 }
 
-void Telemetry_TouchCalibration(uint16_t left, uint16_t right, bool applied)
+static void SendTouchCalibration(uint16_t left, uint16_t right, bool applied)
 {
     uint8_t payload[5];
 
@@ -127,11 +136,13 @@ void Telemetry_TouchCalibration(uint16_t left, uint16_t right, bool applied)
     SendFrame(MESSAGE_TOUCH_X, payload, sizeof payload);
 }
 
-#else
+#endif
+
+#ifndef HOMEGUARD_BINARY_TELEMETRY
 
 #include <stdio.h>
 
-void Telemetry_Event(TelemetryEvent event)
+static void LogEvent(TelemetryEvent event)
 {
     static bool imuUnavailableReported;
     const char *message;
@@ -166,7 +177,7 @@ void Telemetry_Event(TelemetryEvent event)
     printf("%s\r\n", message);
 }
 
-void Telemetry_Range(HcSr04Result result, uint32_t distanceMm)
+static void LogRange(HcSr04Result result, uint32_t distanceMm)
 {
     static HcSr04Result previous;
 
@@ -183,7 +194,7 @@ void Telemetry_Range(HcSr04Result result, uint32_t distanceMm)
     previous = result;
 }
 
-void Telemetry_Imu(const Mpu6050Sample *sample, const ImuMotion *motion)
+static void LogImu(const Mpu6050Sample *sample, const ImuMotion *motion)
 {
     printf("MPU6050: A=%d,%d,%d G=%d,%d,%d\r\n",
            sample->ax, sample->ay, sample->az, sample->gx, sample->gy, sample->gz);
@@ -195,17 +206,67 @@ void Telemetry_Imu(const Mpu6050Sample *sample, const ImuMotion *motion)
     }
 }
 
-void Telemetry_ImuBias(const ImuMotion *motion)
+static void LogImuBias(const ImuMotion *motion)
 {
     printf("MPU6050 zero bias (mdps): %ld,%ld,%ld\r\n",
            (long)motion->biasXMilliDps, (long)motion->biasYMilliDps,
            (long)motion->biasZMilliDps);
 }
 
-void Telemetry_TouchCalibration(uint16_t left, uint16_t right, bool applied)
+static void LogTouchCalibration(uint16_t left, uint16_t right, bool applied)
 {
     printf("Touch X %s: %u, %u\r\n", applied ? "reference points" : "defaults",
            (unsigned int)left, (unsigned int)right);
 }
 
 #endif
+
+void Telemetry_Event(TelemetryEvent event)
+{
+#ifdef TELEMETRY_ENCODE_FRAMES
+    SendEvent(event);
+#endif
+#ifndef HOMEGUARD_BINARY_TELEMETRY
+    LogEvent(event);
+#endif
+}
+
+void Telemetry_Range(HcSr04Result result, uint32_t distanceMm)
+{
+#ifdef TELEMETRY_ENCODE_FRAMES
+    SendRange(result, distanceMm);
+#endif
+#ifndef HOMEGUARD_BINARY_TELEMETRY
+    LogRange(result, distanceMm);
+#endif
+}
+
+void Telemetry_Imu(const Mpu6050Sample *sample, const ImuMotion *motion)
+{
+#ifdef TELEMETRY_ENCODE_FRAMES
+    SendImu(sample, motion);
+#endif
+#ifndef HOMEGUARD_BINARY_TELEMETRY
+    LogImu(sample, motion);
+#endif
+}
+
+void Telemetry_ImuBias(const ImuMotion *motion)
+{
+#ifdef TELEMETRY_ENCODE_FRAMES
+    SendImuBias(motion);
+#endif
+#ifndef HOMEGUARD_BINARY_TELEMETRY
+    LogImuBias(motion);
+#endif
+}
+
+void Telemetry_TouchCalibration(uint16_t left, uint16_t right, bool applied)
+{
+#ifdef TELEMETRY_ENCODE_FRAMES
+    SendTouchCalibration(left, right, applied);
+#endif
+#ifndef HOMEGUARD_BINARY_TELEMETRY
+    LogTouchCalibration(left, right, applied);
+#endif
+}

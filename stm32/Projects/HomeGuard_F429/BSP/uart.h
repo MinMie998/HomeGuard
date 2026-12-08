@@ -8,4 +8,9 @@
 void Uart_Init(void);
 void Uart_Write(const uint8_t *data, size_t length);
 
+#ifdef HOMEGUARD_ESP32_GATEWAY
+/* 把一帧放入 UART5 发送缓冲区，由中断逐字节发送。 */
+void Uart_GatewayQueue(const uint8_t *data, size_t length);
+#endif
+
 #endif

@@ -1,11 +1,11 @@
 # HomeGuard
 
-基于 STM32F429I-Discovery 的课程安防项目。STM32 负责超声波测距、IMU 门状态、声光告警和板载 LVGL 界面。电脑通过串口接收遥测。ESP32-S3 网关和手机端接口在各自目录继续开发。
+基于 STM32F429I-Discovery 的课程安防项目。STM32 负责超声波测距、IMU 门状态、声光告警和板载 LVGL 界面。电脑通过串口接收遥测。ESP32-S3 网关可通过 Wi-Fi 向手机提供实时读数。
 
 | 目录 | 当前内容 |
 | --- | --- |
 | [stm32/](stm32/Projects/HomeGuard_F429/README.md) | 可构建的 Keil 工程、文本／二进制遥测、模块单测及 FreeRTOS 实验目标 |
-| [esp32/](esp32/README.md) | 正式 Wi-Fi 网关的接口规划 |
+| [esp32/](esp32/README.md) | ESP32-S3 网关，支持手机网页配网和 STM32 状态 API |
 | [desktop/frontend/](desktop/frontend/) | 上位机页面，Windows 运行 `start_ui.bat` |
 | [desktop/backend/](desktop/backend/README.md) | TypeScript 二进制解码、串口管理、HTTP 快照和 SSE 推送 |
 | [app/](app/README.md) | 手机端对接入口 |

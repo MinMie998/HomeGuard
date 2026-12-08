@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeGuard · Wi-Fi 配网</title>
+<style>
+:root{color-scheme:dark;--bg:#111b20;--card:#1b2a31;--line:#3b4b50;--text:#f2f2e9;--muted:#b0bfb8;--accent:#cfe5a5;--error:#ffb4a5}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:26px 16px;background:radial-gradient(ellipse at 50% 0,#263d3b 0,transparent 64%),var(--bg);font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:var(--text)}
+main{width:min(100%,440px);padding:clamp(22px,7vw,36px);border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:0 18px 44px #0004}
+header{margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--accent);font-weight:650;font-size:.95rem}
+.mark{display:grid;place-items:center;width:29px;height:29px;border:1px solid #75947b;border-radius:8px;font-size:.9rem}
+h1{margin:14px 0 5px;letter-spacing:-.045em;font-size:clamp(1.7rem,7vw,2.2rem)}
+p{margin:0}
+.help{color:var(--muted);font-size:.92rem}
+label{display:block;font-weight:620;margin:16px 0 6px}
+input,button{font:inherit}
+input{width:100%;min-height:48px;border:1px solid #627275;background:#111e25;border-radius:10px;color:var(--text);padding:0 12px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.password{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.toggle{border:1px solid #627275;background:transparent;color:var(--text);border-radius:10px;padding:0 12px}
+.nearby{margin-bottom:16px}
+.nearby-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nearby h2{font-size:.93rem;margin:0}
+.refresh{border:0;background:transparent;color:var(--accent);font-size:.89rem;padding:10px 3px}
+.scan-note{min-height:1.5em;font-size:.83rem;color:var(--muted)}
+.networks{list-style:none;margin:2px 0 0;padding:0;max-height:164px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.networks li+li{margin-top:4px}
+.network{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;text-align:left;border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:#16232a;color:var(--text)}
+.network[aria-pressed=true]{border-color:var(--accent);background:#26392e}
+.network-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.network-meta{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.check{color:var(--accent);font-weight:700;opacity:0;transition:opacity .15s}
+.network[aria-pressed=true] .check{opacity:1}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px}
+.bars i{display:block;width:3px;border-radius:1px;background:#44565a}
+.bars i:nth-child(1){height:4px}
+.bars i:nth-child(2){height:8px}
+.bars i:nth-child(3){height:12px}
+.bars[data-level="1"] i:nth-child(1),.bars[data-level="2"] i:nth-child(-n+2),.bars[data-level="3"] i{background:var(--accent)}
+.signal{color:var(--muted);font-size:.82rem;white-space:nowrap}
+.submit{width:100%;min-height:48px;border:0;border-radius:10px;background:var(--accent);color:#182516;font-weight:700;margin-top:22px}
+button{cursor:pointer}
+button:disabled{cursor:wait;opacity:.6}
+.status{margin-top:16px;min-height:1.5em;color:var(--muted);font-size:.91rem}
+.status[data-tone=error]{color:var(--error)}
+.result{margin-top:16px;padding:13px 14px;border:1px solid #5c795b;border-radius:10px;background:#23372f}
+.result a{display:block;color:var(--accent);font-weight:650;overflow-wrap:anywhere}
+.result-actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
+.app-btn,.copy-btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 12px;border-radius:9px;font-size:.86rem;font-weight:650;text-decoration:none}
+.app-btn{background:var(--accent);color:#182516!important}
+.copy-btn{border:1px solid #5c795b;background:#16232a;color:var(--text)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){input,button{transition:background-color .15s,opacity .15s}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><span class="mark" aria-hidden="true">⌂</span>HomeGuard</div>
+    <h1>连接 Wi-Fi</h1>
+    <p class="help" id="network-help">输入家里或教室的 2.4 GHz Wi-Fi 信息。连接成功后，网关会记住这个网络。</p>
+  </header>
+  <section class="nearby" aria-labelledby="nearby-title">
+    <div class="nearby-head">
+      <h2 id="nearby-title">附近 Wi-Fi</h2>
+      <button id="refresh" class="refresh" type="button">重新搜索</button>
+    </div>
+    <p id="scan-note" class="scan-note" role="status"></p>
+    <ul id="networks" class="networks"></ul>
+  </section>
+  <form action="/api/setup" method="post" autocomplete="off">
+    <label for="ssid">Wi-Fi 名称</label>
+    <input id="ssid" name="ssid" maxlength="32" required spellcheck="false" autocapitalize="off" aria-describedby="network-help">
+    <label for="password">Wi-Fi 密码</label>
+    <div class="password">
+      <input id="password" name="password" type="password" minlength="8" maxlength="63" required autocomplete="new-password" placeholder="8–63 位 Wi-Fi 密码">
+      <button type="button" id="toggle" class="toggle" aria-pressed="false">显示</button>
+    </div>
+    <button type="submit" class="submit" id="submit">连接并保存</button>
+  </form>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <div id="result" class="result" hidden>
+    <p>请将手机切换到刚才填写的 Wi-Fi，再打开网关地址或直接唤起 App。</p>
+    <a id="address" href="/">打开网关</a>
+    <div class="result-actions">
+      <a id="open-app" class="app-btn" href="homeguard://connect">在 HomeGuard App 中打开</a>
+      <button id="copy-ip" class="copy-btn" type="button">复制 IP</button>
+    </div>
+  </div>
+</main>
+<script>
+'use strict';
+const form = document.querySelector('form');
+const password = document.querySelector('#password');
+const ssid = document.querySelector('#ssid');
+const toggle = document.querySelector('#toggle');
+const submit = document.querySelector('#submit');
+const status = document.querySelector('#status');
+const result = document.querySelector('#result');
+const address = document.querySelector('#address');
+const openApp = document.querySelector('#open-app');
+const copyIp = document.querySelector('#copy-ip');
+const refresh = document.querySelector('#refresh');
+const scanNote = document.querySelector('#scan-note');
+const networks = document.querySelector('#networks');
+let findingNetworks = false;
+let scanRevision = 0;
+let connectedIp = '';
+const errors = {
+  invalid_credentials: '请检查 Wi-Fi 名称和 8–63 位密码。',
+  connect_timeout: '未连上路由器。请核对名称、密码，并确认路由器已开启 2.4 GHz。',
+  storage_failed: '已连接，但保存失败。请重试。',
+  invalid_request: '页面已过期，请刷新后重试。'
+};
+
+function message(text, isError = false) {
+  status.textContent = text;
+  status.dataset.tone = isError ? 'error' : '';
+}
+
+function busy(state) {
+  submit.disabled = state;
+  submit.textContent = state ? '正在连接…' : '连接并保存';
+  updateScanButtons();
+}
+
+function updateScanButtons() {
+  refresh.disabled = submit.disabled || findingNetworks;
+  refresh.textContent = findingNetworks ? '搜索中…' : '重新搜索';
+  for (const choice of networks.querySelectorAll('button')) {
+    choice.disabled = submit.disabled;
+  }
+}
+
+toggle.addEventListener('click', () => {
+  const willShow = password.type === 'password';
+  password.type = willShow ? 'text' : 'password';
+  toggle.textContent = willShow ? '隐藏' : '显示';
+  toggle.setAttribute('aria-pressed', String(willShow));
+});
+
+async function request(url, options = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(url, {...options, cache: 'no-store', signal: controller.signal});
+    if (response.status === 404 || response.status === 403) {
+      return {ok: false, data: {error: 'invalid_request'}};
+    }
+    return {ok: response.ok, data: await response.json()};
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function updateSelection() {
+  for (const choice of networks.querySelectorAll('button')) {
+    choice.setAttribute('aria-pressed', String(choice.dataset.ssid === ssid.value));
+  }
+}
+
+function showNetworks(found) {
+  networks.replaceChildren();
+  for (const item of found.slice(0, 6)) {
+    if (typeof item.ssid !== 'string' || !item.ssid || !Number.isFinite(item.rssiDbm)) continue;
+    const row = document.createElement('li');
+    const choice = document.createElement('button');
+    choice.type = 'button';
+    choice.className = 'network';
+    choice.dataset.ssid = item.ssid;
+    const name = document.createElement('span');
+    name.className = 'network-name';
+    name.textContent = item.ssid;
+    const meta = document.createElement('span');
+    meta.className = 'network-meta';
+    const level = item.rssiDbm >= -60 ? 3 : item.rssiDbm >= -75 ? 2 : 1;
+    const bars = document.createElement('span');
+    bars.className = 'bars';
+    bars.dataset.level = String(level);
+    bars.setAttribute('aria-hidden', 'true');
+    bars.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+    const signal = document.createElement('span');
+    signal.className = 'signal';
+    signal.textContent = level === 3 ? '信号强' : level === 2 ? '信号中' : '信号弱';
+    signal.title = item.rssiDbm + ' dBm';
+    const check = document.createElement('span');
+    check.className = 'check';
+    check.setAttribute('aria-hidden', 'true');
+    check.textContent = '✓';
+    meta.append(bars, signal, check);
+    choice.append(name, meta);
+    choice.addEventListener('click', () => {
+      if (ssid.value !== item.ssid) password.value = '';
+      ssid.value = item.ssid;
+      updateSelection();
+      password.focus();
+    });
+    row.append(choice);
+    networks.append(row);
+  }
+  scanNote.textContent = networks.childElementCount ? '点选网络，或在下方手动输入。' : '未发现可配网的 2.4 GHz Wi-Fi，可手动输入。';
+  updateSelection();
+  updateScanButtons();
+}
+
+async function scanNearby() {
+  if (findingNetworks || submit.disabled) return;
+  const revision = ++scanRevision;
+  findingNetworks = true;
+  updateScanButtons();
+  scanNote.textContent = '正在搜索附近 Wi-Fi…';
+  const until = Date.now() + 14000;
+  try {
+    try {
+      const response = await request('/api/setup/networks', {
+        method: 'POST',
+        headers: {'X-HomeGuard-Setup': '1'}
+      });
+      if (!response.ok) {
+        scanNote.textContent = '暂时无法搜索，可手动输入或稍后重试。';
+        return;
+      }
+    } catch {
+      // 扫描期间热点可能短暂丢包，继续查询已提交的扫描结果。
+    }
+    while (revision === scanRevision && Date.now() < until) {
+      await new Promise(resolve => setTimeout(resolve, 650));
+      if (revision !== scanRevision) return;
+      try {
+        const response = await request('/api/setup/networks');
+        if (revision !== scanRevision) return;
+        if (response.ok && response.data.phase === 'ready') {
+          showNetworks(response.data.networks);
+          return;
+        }
+        if (!response.ok || response.data.phase === 'failed') break;
+      } catch {
+        // 允许手机重新连上同一个热点。
+      }
+    }
+    if (revision === scanRevision) scanNote.textContent = '搜索未完成，可手动输入或重新搜索。';
+  } finally {
+    if (revision === scanRevision) {
+      findingNetworks = false;
+      updateScanButtons();
+    }
+  }
+}
+
+refresh.addEventListener('click', () => void scanNearby());
+ssid.addEventListener('input', updateSelection);
+copyIp.addEventListener('click', async () => {
+  if (!connectedIp) return;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(connectedIp);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = connectedIp;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.append(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    copyIp.textContent = '已复制 ✓';
+  } catch {
+    copyIp.textContent = connectedIp;
+  }
+});
+
+function render(data) {
+  if (data.phase === 'connected' && data.ip) {
+    message('已连接并保存。配网热点将在约 1 分钟后关闭。');
+    connectedIp = data.ip;
+    const url = 'http://' + data.ip + '/api/state';
+    address.textContent = url;
+    address.href = url;
+    openApp.href = 'homeguard://connect?ip=' + encodeURIComponent(data.ip);
+    copyIp.textContent = '复制 IP';
+    password.value = '';
+    result.hidden = false;
+    busy(false);
+    return true;
+  }
+  if (data.phase === 'failed') {
+    message(errors[data.error] || '连接失败，请重试。', true);
+    busy(false);
+    return true;
+  }
+  return false;
+}
+
+async function waitForNetwork() {
+  const until = Date.now() + 38000;
+  while (Date.now() < until) {
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    try {
+      const response = await request('/api/setup');
+      if (!response.ok || render(response.data)) {
+        if (!response.ok) {
+          message(errors[response.data.error] || '配网热点已关闭。', true);
+          busy(false);
+        }
+        return;
+      }
+    } catch {
+      message('热点可能正在切换信道。请保持或重新连接 HomeGuard 热点。');
+    }
+  }
+  message('暂未收到结果。请确认手机仍连接 HomeGuard 热点，再刷新页面。', true);
+  busy(false);
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (submit.disabled) return;
+  const bytes = new TextEncoder().encode(ssid.value).length;
+  if (bytes < 1 || bytes > 32 || !/^[ -~]{8,63}$/.test(password.value)) {
+    message('Wi-Fi 名称最多 32 字节，密码需为 8–63 位英文、数字或常见符号。', true);
+    return;
+  }
+  result.hidden = true;
+  if (findingNetworks) {
+    ++scanRevision;
+    findingNetworks = false;
+    scanNote.textContent = '';
+  }
+  busy(true);
+  message('正在尝试连接路由器，通常几秒就能完成。');
+  const body = new URLSearchParams({ssid: ssid.value, password: password.value}).toString();
+  try {
+    const response = await request('/api/setup', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-HomeGuard-Setup': '1'},
+      body
+    });
+    if (!response.ok && response.data.error !== 'busy') {
+      message(errors[response.data.error] || '提交失败，请重试。', true);
+      busy(false);
+      return;
+    }
+  } catch {
+    message('正在等待网关回应。请保持连接 HomeGuard 热点。');
+  }
+  await waitForNetwork();
+});
+
+request('/api/setup').then(response => {
+  if (!response.ok || submit.disabled) return;
+  render(response.data);
+  if (response.data.phase === 'connecting') {
+    busy(true);
+    message('网关正在连接路由器…');
+    void waitForNetwork();
+  } else if (response.data.phase !== 'connected') {
+    void scanNearby();
+  }
+}).catch(() => {});
+</script>
+</body>
+</html>
