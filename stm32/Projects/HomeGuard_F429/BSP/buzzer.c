@@ -78,6 +78,11 @@ void Buzzer_StartRepeating(uint32_t onMs, uint32_t offMs)
     WriteOutput(true);
 }
 
+bool Buzzer_IsSounding(void)
+{
+    return sounding;
+}
+
 void Buzzer_Update(uint32_t now)
 {
     uint32_t phaseDurationMs;

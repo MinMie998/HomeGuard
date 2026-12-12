@@ -13,6 +13,7 @@ void Buzzer_PlayFor(uint32_t durationMs);
 /* 立即开始交替响停，直到关闭。系统节拍启动后调用，两段时长均以毫秒计且须大于 0。 */
 void Buzzer_StartRepeating(uint32_t onMs, uint32_t offMs);
 /* 在主循环中传入当前系统毫秒计数。 */
+bool Buzzer_IsSounding(void);
 void Buzzer_Update(uint32_t now);
 
 #endif

@@ -15,10 +15,12 @@
 
 static void RunHomeGuard(void)
 {
+#ifndef HOMEGUARD_USE_FREERTOS
     uint32_t lastTouchPoll;
     uint32_t now;
     ScreenSecurityAction action;
     SecurityStatus securityStatus;
+#endif
 
     Security_Init();
 
@@ -46,15 +48,21 @@ static void RunHomeGuard(void)
     /* 先建立时基，再初始化屏幕和触摸与 MPU6050 共用的 I²C3。 */
     Screen_Init();
     AppSensors_Init();
+#ifndef HOMEGUARD_USE_FREERTOS
     lastTouchPoll = SystemTick_GetMilliseconds();
+#endif
 
     /* 绿灯表示板级初始化完成。 */
     STM_EVAL_LEDInit(LED3);
     STM_EVAL_LEDOn(LED3);
-    Telemetry_Event(TELEMETRY_BOARD_READY);
 #ifdef HOMEGUARD_USE_FREERTOS
-    HomeGuardRtos_StartHeartbeat();
+    Comm_PostEvent(TELEMETRY_BOARD_READY);
+#else
+    Telemetry_Event(TELEMETRY_BOARD_READY);
 #endif
+#ifdef HOMEGUARD_USE_FREERTOS
+    HomeGuardRtos_Run();
+#else
 
     while (1)
     {
@@ -86,12 +94,9 @@ static void RunHomeGuard(void)
         Buzzer_Update(now);
         Security_GetStatus(now, &securityStatus);
         Screen_SetSecurity(&securityStatus);
-#ifdef HOMEGUARD_USE_FREERTOS
-        HomeGuardRtos_WaitNextTick();
-#else
         __WFI();
-#endif
     }
+#endif
 }
 
 int main(void)

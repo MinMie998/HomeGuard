@@ -1,18 +1,22 @@
-# HomeGuard LVGL FreeRTOS 实验
+# HomeGuard FreeRTOS 联调版
 
-在 Keil 打开 [HomeGuard_LVGL_FreeRTOS.uvprojx](../../MDK-ARM/HomeGuard_LVGL_FreeRTOS.uvprojx)，选择 `HomeGuard_LVGL_FreeRTOS`。串口为 USART1、115200 8N1 文本，构建后烧录文件位于 `MDK-ARM/Objects/FreeRTOS/HomeGuard_LVGL_FreeRTOS.hex`。板卡沿用已有的 LCD、触摸和传感器接线。
+在 Keil 打开 [HomeGuard_LVGL_FreeRTOS.uvprojx](../../MDK-ARM/HomeGuard_LVGL_FreeRTOS.uvprojx)。两个目标共用原有 LCD、触摸和传感器接线，PC12 向 ESP32 发送二进制，PA9 为 115200 8N1。
 
-当前已通过编译，调度、节拍、栈余量和传感器联动待上板验证。HomeGuard 任务集中处理 LVGL、触摸、采样和安防逻辑，沿用触摸和 MPU6050 共用 I²C3 的顺序。低优先级心跳任务每 500 ms 翻转一次板载绿灯。SysTick 由 FreeRTOS 接管，1 ms 的 Tick Hook 更新原有应用时基。常规双板演示使用裸机 LVGL 目标。 [项目交接](../../../../../docs/HANDOFF.md)
+| 目标 | PA9 | 测试授权 | HEX 相对 MDK-ARM 的路径 |
+| --- | --- | --- | --- |
+| HomeGuard_RTOS_Debug | 文本，另启用 RTT 诊断 | 开启 | Objects/RTOS_Debug/HomeGuard_RTOS_Debug.hex |
+| HomeGuard_RTOS_Release | 二进制 | 关闭 | Objects/RTOS_Release/HomeGuard_RTOS_Release.hex |
 
-## 上板观察
+2026-12-12 两个目标通过编译，尚未上板。裸机 LVGL 保留作对照。新增帧 6 为安防状态，帧 7 为刷卡结果，接收端仍需适配。
 
-1. 烧录实验 HEX。检查 LCD 正常启动，串口继续上报，绿灯每 500 ms 切换一次。
-2. 点按和切页，确认触摸、超声波、门角、声光告警和消警都能工作。记录串口中的 UI 性能与 IMU 采样统计。
-3. 如需比较，烧录原 HomeGuard_LVGL HEX，使用相同的操作和测距场景。此版本的界面和采样仍在同一个任务，实验结果用于验证移植和建立基线。
-4. 若出现断点停在 HomeGuardRtos_Fault，请在调试器中检查调用栈。实验启用了 FreeRTOS 断言和任务栈溢出检查。
+## 运行和验证
+
+- Sensor 负责采样、读卡和安防逻辑，LVGL 负责触摸与显示，Comm 负责发送。触摸与 MPU6050 共用 I²C3，通过互斥锁协调。静态栈分别为 Sensor 3 KiB、LVGL 6 KiB、Comm 2 KiB、Idle 512 B。
+- 先烧录 Debug，记录静止和连续切页时的 IMU 采样间隔、总线超时、串口丢包和各任务栈余量。断开 IMU 再接回，检查触摸响应与重新归零。若停在 HomeGuardRtos_Fault，检查调用栈。
+- 测试实体卡、手机 HCE、重复贴卡、授权过期和消警。再切换 Release 确认测试授权不可用，并核对网关与电脑端数据。保留提交号、接线和实际现象。
 
 ## 内核来源
 
-Kernel 目录保留 FreeRTOS-Kernel V11.1.0 的任务、链表、头文件及 RVDS ARM_CM4F 移植层。应用、心跳与空闲任务使用静态栈，分别预留 4 KiB、512 B 和 512 B。内核许可证见 [LICENSE.md](Kernel/LICENSE.md)。
+Kernel 包含任务、队列、链表、头文件与 RVDS ARM_CM4F 移植层，见 [许可证](Kernel/LICENSE.md)。
 
 [FreeRTOS-Kernel V11.1.0](https://github.com/FreeRTOS/FreeRTOS-Kernel/tree/V11.1.0)

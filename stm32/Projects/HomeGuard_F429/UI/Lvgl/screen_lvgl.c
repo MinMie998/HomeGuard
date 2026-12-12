@@ -14,6 +14,12 @@
 #include "telemetry.h"
 #include "touch.h"
 
+#ifdef HOMEGUARD_USE_FREERTOS
+#include "homeguard_rtos.h"
+#define Telemetry_TouchCalibration Comm_PostTouch
+#define Telemetry_Event Comm_PostEvent
+#endif
+
 #define DRAW_ROWS          32U
 #define CAL_LEFT_X         40U
 #define CAL_RIGHT_X       199U
@@ -33,6 +39,8 @@ static uint32_t drawBuffer[LCD_PIXEL_WIDTH * DRAW_ROWS / 2U];
 static lv_indev_t *touchInput;
 static lv_point_t touchPoint;
 static bool touchReady;
+static uint8_t touchErrors;
+static uint32_t lastTouchInit;
 static bool touchPressed;
 static bool touchAwaitRelease;
 static bool buttonWasDown;
@@ -192,7 +200,28 @@ static void PollTouch(void)
     }
     buttonWasDown = buttonDown;
 
-    if (!Touch_Read(touchPressed || touchAwaitRelease, &sample))
+    {
+        bool success;
+#ifdef HOMEGUARD_USE_FREERTOS
+        if (!Bus_Take()) return;
+#endif
+        success = Touch_Read(touchPressed || touchAwaitRelease, &sample);
+#ifdef HOMEGUARD_USE_FREERTOS
+        Bus_Give();
+#endif
+        if (success)
+        {
+            touchErrors = 0;
+        }
+        else if (++touchErrors >= 3U)
+        {
+            touchReady = false;
+            lastTouchInit = SystemTick_GetMilliseconds();
+            HomeGuardUi_SetTouchReady(false);
+            Telemetry_Event(TELEMETRY_TOUCH_FAILED);
+        }
+    }
+    if (touchErrors)
     {
         if (!touchAwaitRelease)
         {
@@ -228,6 +257,37 @@ static void PollTouch(void)
     touchPressed = sample.pressed;
 }
 
+static void ConnectTouch(void)
+{
+#ifdef HOMEGUARD_USE_FREERTOS
+    if (!Bus_Take()) return;
+#endif
+    lastTouchInit = SystemTick_GetMilliseconds();
+    touchReady = Touch_Init();
+#ifdef HOMEGUARD_USE_FREERTOS
+    Bus_Give();
+#endif
+    if (!touchReady)
+    {
+        if (touchErrors == 0U) Telemetry_Event(TELEMETRY_TOUCH_FAILED);
+        touchErrors = 3U;
+        return;
+    }
+    touchErrors = 0;
+    if (touchInput == NULL)
+    {
+        STM_EVAL_PBInit(BUTTON_USER, BUTTON_MODE_GPIO);
+        touchInput = lv_indev_create();
+        lv_indev_set_type(touchInput, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_display(touchInput, lv_display_get_default());
+        lv_indev_set_read_cb(touchInput, ReadTouchInput);
+        lv_timer_set_period(lv_indev_get_read_timer(touchInput), 10U);
+    }
+    Telemetry_Event(TELEMETRY_TOUCH_READY);
+    Telemetry_TouchCalibration(calibratedLeftX, calibratedRightX, calibratedRightX != CAL_DEFAULT_RIGHT ||
+                               calibratedLeftX != CAL_DEFAULT_LEFT);
+}
+
 void Screen_Init(void)
 {
     lv_display_t *display;
@@ -249,23 +309,7 @@ void Screen_Init(void)
     lv_display_set_flush_cb(display, FlushDisplay);
     Telemetry_Event(TELEMETRY_LCD_READY);
 
-    touchReady = Touch_Init();
-    if (touchReady)
-    {
-        STM_EVAL_PBInit(BUTTON_USER, BUTTON_MODE_GPIO);
-        touchInput = lv_indev_create();
-        lv_indev_set_type(touchInput, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_display(touchInput, display);
-        lv_indev_set_read_cb(touchInput, ReadTouchInput);
-        lv_timer_set_period(lv_indev_get_read_timer(touchInput), 10U);
-        Telemetry_Event(TELEMETRY_TOUCH_READY);
-        Telemetry_TouchCalibration(calibratedLeftX, calibratedRightX, false);
-    }
-    else
-    {
-        Telemetry_Event(TELEMETRY_TOUCH_FAILED);
-    }
-
+    ConnectTouch();
     HomeGuardUi_Init();
 #if defined(HOMEGUARD_PERF_MONITOR) && HOMEGUARD_PERF_MONITOR
     BoardPerfInit();
@@ -283,7 +327,27 @@ void Screen_Update(void)
     {
         PollTouch();
     }
+    else if (SystemTick_GetMilliseconds() - lastTouchInit >= 1000U)
+    {
+        ConnectTouch();
+        HomeGuardUi_SetTouchReady(touchReady);
+    }
     lv_timer_handler();
+#if defined(HOMEGUARD_USE_FREERTOS) && HOMEGUARD_PERF_MONITOR
+    {
+        static uint32_t pages, renders;
+        if (pages != g_homeguardPerf.pageSwitchCount)
+        {
+            pages = g_homeguardPerf.pageSwitchCount;
+            Diag_Record(12, g_homeguardPerf.pageSwitchLastUs, g_homeguardPerf.pageSwitchLastBytes);
+        }
+        if (renders != g_homeguardPerf.renderCount)
+        {
+            renders = g_homeguardPerf.renderCount;
+            Diag_Record(13, g_homeguardPerf.renderMaxUs, g_homeguardPerf.flushCopyMaxUs);
+        }
+    }
+#endif
     switch (HomeGuardUi_TakeAction())
     {
         case HG_ACTION_TEST_AUTH:
@@ -300,10 +364,14 @@ void Screen_Update(void)
     }
 #if defined(HOMEGUARD_PERF_MONITOR) && HOMEGUARD_PERF_MONITOR && !defined(HOMEGUARD_BINARY_TELEMETRY)
     {
-        char perfBuf[192];
+        char perfBuf[192] = {0};
         if (HomeGuardPerf_PollWindowReport(SystemTick_GetMilliseconds(), perfBuf, sizeof perfBuf))
         {
+#ifdef HOMEGUARD_USE_FREERTOS
+            Comm_PostPerf(perfBuf);
+#else
             printf("%s\r\n", perfBuf);
+#endif
         }
     }
 #endif

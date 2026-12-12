@@ -13,6 +13,10 @@ struct __FILE
 
 FILE __stdout;
 
+static volatile uint32_t gatewayDrops;
+static volatile uint32_t pcDrops;
+static volatile uint16_t pcPeak;
+
 #ifdef HOMEGUARD_ESP32_GATEWAY
 
 /* 单生产者为主循环，UART5 中断消费。保留一个空位区分满和空。 */
@@ -53,6 +57,7 @@ void Uart_GatewayQueue(const uint8_t *data, size_t length)
     /* 拥塞时丢完整帧，序号仍递增，后续有效帧可继续解析。 */
     if (length > freeBytes)
     {
+        ++gatewayDrops;
         return;
     }
     while (length-- != 0U)
@@ -100,32 +105,65 @@ void Uart_Init(void)
     usart.USART_Mode = USART_Mode_Tx;
     USART_Init(USART1, &usart);
     USART_Cmd(USART1, ENABLE);
+    NVIC_SetPriority(USART1_IRQn, 10U);
+    NVIC_EnableIRQ(USART1_IRQn);
 #ifdef HOMEGUARD_ESP32_GATEWAY
     InitGatewayUart();
 #endif
 }
 
-static void WriteByte(uint8_t byte)
-{
-    /* TXE 置位后即可写入下一个字节。 */
-    while (USART_GetFlagStatus(USART1, USART_FLAG_TXE) == RESET)
-    {
-    }
-    USART_SendData(USART1, byte);
-}
+/* 生产者只在完整写入后发布新头指针，中断逐字节消费。 */
+#define PC_QUEUE_SIZE 1024U
+#define PC_MASK (PC_QUEUE_SIZE - 1U)
+static volatile uint8_t pcTx[PC_QUEUE_SIZE];
+static volatile uint16_t pcHead;
+static volatile uint16_t pcTail;
 
 void Uart_Write(const uint8_t *data, size_t length)
 {
+    uint16_t head = pcHead;
+    const size_t used = (head - pcTail) & PC_MASK;
+    if (length > PC_MASK - used)
+    {
+        ++pcDrops;
+        return;
+    }
+    if (used + length > pcPeak)
+    {
+        pcPeak = (uint16_t)(used + length);
+    }
     while (length-- != 0U)
     {
-        WriteByte(*data++);
+        pcTx[head] = *data++;
+        head = (head + 1U) & PC_MASK;
     }
+    pcHead = head;
+    USART_ITConfig(USART1, USART_IT_TXE, ENABLE);
+}
+
+void USART1_IRQHandler(void)
+{
+    if (pcTail == pcHead)
+    {
+        USART_ITConfig(USART1, USART_IT_TXE, DISABLE);
+        return;
+    }
+    USART_SendData(USART1, pcTx[pcTail]);
+    pcTail = (pcTail + 1U) & PC_MASK;
+}
+
+void Uart_GetStats(uint32_t *pc, uint32_t *gateway, uint16_t *peak)
+{
+    *pc = pcDrops;
+    *gateway = gatewayDrops;
+    *peak = pcPeak;
 }
 
 int fputc(int ch, FILE *file)
 {
+    const uint8_t byte = (uint8_t)ch;
     (void)file;
-    WriteByte((uint8_t)ch);
+    Uart_Write(&byte, 1U);
     return ch;
 }
 

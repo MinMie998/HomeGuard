@@ -77,6 +77,19 @@ static void SendFrame(uint8_t type, const uint8_t *payload, uint8_t length)
 #endif
 }
 
+/* 状态帧只传枚举和位域，不把 C 结构体的填充字节放上总线。 */
+void Telemetry_Status(uint8_t door, uint8_t flags, uint8_t seconds)
+{
+    const uint8_t data[3] = {door, flags, seconds};
+    SendFrame(6U, data, sizeof data);
+}
+
+void Telemetry_Card(uint8_t source, uint8_t result)
+{
+    const uint8_t data[2] = {source, result};
+    SendFrame(7U, data, sizeof data);
+}
+
 static void SendEvent(TelemetryEvent event)
 {
     const uint8_t payload = (uint8_t)event;

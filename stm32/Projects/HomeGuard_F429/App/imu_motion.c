@@ -8,7 +8,7 @@
 #define RAD_TO_DEG                 57.29577951f
 #define CALIBRATION_SAMPLES        100U
 #define MAX_SAMPLE_GAP_MS          100U
-#define CALIBRATION_MAX_RATE        20.0f
+#define CALIBRATION_MAX_RATE         3.0f
 #define CALIBRATION_RATE_CHANGE      0.75f
 #define QUIET_GYRO_DPS              0.35f
 #define QUIET_ACCEL_STEP_G          0.025f

@@ -19,6 +19,8 @@ typedef enum
     TELEMETRY_CLOCK_FAILED = 11
 } TelemetryEvent;
 
+void Telemetry_Status(uint8_t door, uint8_t flags, uint8_t seconds);
+void Telemetry_Card(uint8_t source, uint8_t result);
 void Telemetry_Event(TelemetryEvent event);
 void Telemetry_Range(HcSr04Result result, uint32_t distanceMm);
 void Telemetry_Imu(const Mpu6050Sample *sample, const ImuMotion *motion);

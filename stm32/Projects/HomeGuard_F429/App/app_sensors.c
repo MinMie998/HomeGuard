@@ -13,6 +13,16 @@
 #include "stm32f4xx_it.h"
 #include "telemetry.h"
 
+#ifdef HOMEGUARD_USE_FREERTOS
+#include "homeguard_rtos.h"
+#define Screen_SetRange Ui_PostRange
+#define Screen_SetImu Ui_PostImu
+#define Telemetry_Event Comm_PostEvent
+#define Telemetry_ImuBias Comm_PostBias
+#define Telemetry_Range Comm_PostRange
+#define Telemetry_Imu Comm_PostImu
+#endif
+
 #define RANGE_INTERVAL_MS  120U
 #define IMU_INTERVAL_MS     20U
 #define IMU_REPORT_MS      200U
@@ -64,10 +74,20 @@ static void UpdateImu(uint32_t now, bool zeroRequested)
     {
         return;
     }
+    /* 总线忙时保留上次有效数据，下个周期重试。 */
+#ifdef HOMEGUARD_USE_FREERTOS
+    if (!Bus_Take())
+    {
+        return;
+    }
+#endif
     lastPoll = now;
     if (!ready)
     {
         ready = Mpu6050_Init();
+#ifdef HOMEGUARD_USE_FREERTOS
+        Bus_Give();
+#endif
         if (ready)
         {
             lastReport = now - IMU_REPORT_MS;
@@ -88,50 +108,60 @@ static void UpdateImu(uint32_t now, bool zeroRequested)
             Telemetry_Event(TELEMETRY_IMU_UNAVAILABLE);
         }
     }
-    else if (Mpu6050_Read(&sample))
-    {
-        const uint32_t sampledAt = SystemTick_GetMilliseconds();
-
-#if defined(HOMEGUARD_PERF_MONITOR) && HOMEGUARD_PERF_MONITOR
-        HomeGuardPerf_RecordImuSample(sampledAt);
-#endif
-        if (zeroRequested && Security_CanZeroImu())
-        {
-            ImuMotion_BeginReference();
-            calibrated = false;
-            lastReport = now - IMU_REPORT_MS;
-            Telemetry_Event(TELEMETRY_IMU_ZERO_REQUESTED);
-        }
-        motion = ImuMotion_Update(&sample, sampledAt);
-        Security_UpdateImu(motion, sampledAt);
-        if (motion->ready != calibrated)
-        {
-            calibrated = motion->ready;
-            lastReport = now - IMU_REPORT_MS;
-            if (calibrated)
-            {
-                Telemetry_ImuBias(motion);
-            }
-        }
-        if (now - lastReport >= IMU_REPORT_MS)
-        {
-            lastReport = now;
-            Screen_SetImu(&sample, motion);
-            Telemetry_Imu(&sample, motion);
-        }
-    }
     else
     {
-#if defined(HOMEGUARD_PERF_MONITOR) && HOMEGUARD_PERF_MONITOR
-        HomeGuardPerf_ResetImuBaseline();
+        const bool success = Mpu6050_Read(&sample);
+#ifdef HOMEGUARD_USE_FREERTOS
+        Bus_Give();
 #endif
-        ImuMotion_InvalidateReference();
-        Security_UpdateImu(NULL, now);
-        Screen_SetImu(NULL, NULL);
-        Telemetry_Event(TELEMETRY_IMU_READ_FAILED);
-        ready = false;
-        calibrated = false;
-        unavailableReported = true;
+        if (success)
+        {
+            const uint32_t sampledAt = SystemTick_GetMilliseconds();
+
+#if defined(HOMEGUARD_PERF_MONITOR) && HOMEGUARD_PERF_MONITOR
+            HomeGuardPerf_RecordImuSample(sampledAt);
+#ifdef HOMEGUARD_USE_FREERTOS
+            Diag_Record(1U, sampledAt, 0U);
+#endif
+#endif
+            if (zeroRequested && Security_CanZeroImu())
+            {
+                ImuMotion_BeginReference();
+                calibrated = false;
+                lastReport = now - IMU_REPORT_MS;
+                Telemetry_Event(TELEMETRY_IMU_ZERO_REQUESTED);
+            }
+            motion = ImuMotion_Update(&sample, sampledAt);
+            Security_UpdateImu(motion, sampledAt);
+            if (motion->ready != calibrated)
+            {
+                calibrated = motion->ready;
+                lastReport = now - IMU_REPORT_MS;
+                if (calibrated)
+                {
+                    Telemetry_ImuBias(motion);
+                }
+            }
+            if (now - lastReport >= IMU_REPORT_MS)
+            {
+                lastReport = now;
+                Screen_SetImu(&sample, motion);
+                Telemetry_Imu(&sample, motion);
+            }
+        }
+        else
+        {
+#if defined(HOMEGUARD_PERF_MONITOR) && HOMEGUARD_PERF_MONITOR
+            HomeGuardPerf_ResetImuBaseline();
+#endif
+            ImuMotion_InvalidateReference();
+            Security_UpdateImu(NULL, now);
+            Screen_SetImu(NULL, NULL);
+            Telemetry_Event(TELEMETRY_IMU_READ_FAILED);
+            ready = false;
+            calibrated = false;
+            unavailableReported = true;
+        }
     }
 }
 

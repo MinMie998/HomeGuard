@@ -6,6 +6,7 @@
 
 /* 在首次调用 printf 之前初始化调试串口。 */
 void Uart_Init(void);
+void Uart_GetStats(uint32_t *pc, uint32_t *gateway, uint16_t *peak);
 void Uart_Write(const uint8_t *data, size_t length);
 
 #ifdef HOMEGUARD_ESP32_GATEWAY
