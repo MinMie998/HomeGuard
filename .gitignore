@@ -47,3 +47,4 @@ app/.gradle/
 *.keystore
 *.jks
 
+/desktop/backend/sessions/

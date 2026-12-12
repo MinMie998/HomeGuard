@@ -19,6 +19,7 @@
 ## 从新检出开始
 
 - **STM32**　用 [依赖说明](docs/dependencies.md#stm32-固件) 导入 ST 固件包。在 Keil µVision 打开 [HomeGuard_LVGL.uvprojx](stm32/Projects/HomeGuard_F429/MDK-ARM/HomeGuard_LVGL.uvprojx)。串口助手选 `HomeGuard_LVGL`，上位机对接选 `HomeGuard_LVGL_Binary`。FreeRTOS 的独立入口见 [实验说明](stm32/Projects/HomeGuard_F429/Experimental/FreeRTOS/README.md)。
+- **[开发终端](desktop/backend/TUI.md)**　双击 [HomeGuard.cmd](desktop/HomeGuard.cmd)，选 1 或 2 模拟，3 录制 Debug RTT，4 录制 Release 二进制串口，5 查看 HTTP。
 - **上位机**　运行 `desktop/frontend/start_ui.bat`，默认可用本地沙盒。体验 SSE 时在 `desktop/backend` 执行 `npm.cmd ci`、`npm.cmd run build` 和 `npm.cmd start -- --demo --origin http://localhost:5173`，界面选 **后端 SSE**，地址为 `http://127.0.0.1:8787`。 [后端交接](docs/BACKEND_HANDOFF.md) · [串口协议](stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md)
 - **ESP32 和 Android**　在已加载 ESP-IDF 6.1 的终端，从 `esp32/` 执行 `idf.py build`。在 `app/` 用 JDK 21 和 Android SDK 36 执行 `.\gradlew.bat :mobile:testDebugUnitTest :mobile:assembleDebug`。 [ESP32 烧录和配网](esp32/README.md) · [Android 构建和接入](app/README.md)
 - **模拟器**　安装 [SDL2 开发包](docs/dependencies.md#sdl2-模拟器) 后可分别构建 [板载 UI 模拟器](stm32/Projects/HomeGuard_F429/PcSimulator/README.md) 和 [暖色 UI 原型](simulator/Simulator/README.md)。暖色原型使用 240 × 320 原始画布。

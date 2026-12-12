@@ -10,6 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
+    "tui": "node dist/cli/main.js",
     "test": "npm run build && node --test"
   },
   "dependencies": { "serialport": "^13.0.0" },

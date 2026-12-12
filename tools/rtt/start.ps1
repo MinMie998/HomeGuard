@@ -1,3 +1,4 @@
+param([switch]$Tui)
 $ErrorActionPreference = 'Stop'
 $exe = (Get-Command openocd.exe -ErrorAction SilentlyContinue).Source
 if (!$exe) {
@@ -18,7 +19,11 @@ try {
         Start-Sleep -Milliseconds 100
     }
     if ($i -eq 100) { throw "OpenOCD timeout. See $log" }
-    python (Join-Path $PSScriptRoot 'capture.py')
+    if ($Tui) {
+        node (Join-Path $PSScriptRoot '../../desktop/backend/dist/cli/main.js') rtt --record
+    } else {
+        python (Join-Path $PSScriptRoot 'capture.py')
+    }
 } finally {
     if (!$proc.HasExited) { Stop-Process -InputObject $proc }
 }

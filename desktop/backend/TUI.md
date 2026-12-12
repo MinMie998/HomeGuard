@@ -1,0 +1,42 @@
+# HomeGuard 开发终端
+
+Windows 双击 [HomeGuard.cmd](../HomeGuard.cmd)。需要 Node.js 20.3+（本机验证 24.21）、npm 和 PowerShell 7。缺少本地编译器时首次启动会联网安装锁定依赖。菜单每次重新编译 TypeScript，不会烧录设备。
+
+| 菜单 | 使用场景 |
+| --- | --- |
+| 1 / 2 | 模拟串口 / 模拟 RTT，自动录制。模拟 RTT 定期插入 34 ms 间隔，供练习定位 |
+| 3 | 烧录好 Debug 后退出 Keil 调试会话，连接 ST-LINK，自动启动本机 OpenOCD 并录制，要求见 [RTT 说明](../../tools/rtt/README.md) |
+| 4 | Release 的 PA9 接 USB 串口 RX 并共地，选择 COM 口，115200 8N1 二进制，自动录制 |
+| 5 | 输入 ESP32 IP，或回车连接已运行的本机后端。每 400 ms 请求一次 /api/state，不占串口，不自动录制 |
+| 6 / 7 / 8 | 原速回放最近一次录制 / 查看汇总 / 打开目录。模拟也会成为最近一次录制 |
+
+数字 1–4 切页，空格仅暂停显示，采集和回放时钟继续。实时模式按 F8 标记，建议操作前后各留 5 秒，再按 Q 退出。仅录制模式落盘。键盘焦点需在终端。菜单按 Q 后按任意键关闭。
+
+## 如何看数据
+
+- 联调前先确认顶部来源和“接收中”。1.5 秒未见新帧时隐藏实时遥测。历史曲线、计数和 RTT 峰值仍保留。Debug PA9 是文本，不能用菜单 4。
+- RTT 适合看任务栈余量、传感器耗时、I²C 等待、渲染和复制峰值。没有板端逐帧时长、触摸端到端延迟或 CPU 统计，不推算 FPS、P95 或 CPU 使用率。各峰值可能来自不同帧。
+- 串口和 HTTP 使用快照。网页直连串口时不能再用菜单 4。需要同时查看时由后端独占串口，网页使用 SSE，终端选 5。HTTP 可能错过短事件，串口快照也可能合并同一批数据。诊断协议见 [接口文档](../../docs/BACKEND_HANDOFF.md)。
+- RTT 和遥测每次选一个来源。严禁把模拟数字当成真机测试结果。模拟门状态只演示界面，不执行固件的实际判断。
+
+## 命令行
+
+在 desktop/backend 下先执行 npm.cmd ci 和 npm.cmd run build。交互终端会显示实时界面，非交互模式请指定时长。
+
+~~~powershell
+npm.cmd run tui -- demo
+npm.cmd run tui -- demo-rtt --record --duration 15
+npm.cmd run tui -- devices
+npm.cmd run tui -- serial COM5 --record
+npm.cmd run tui -- http http://127.0.0.1:8787
+npm.cmd run tui -- http http://192.168.4.1 --record --duration 60
+# 已经手动启动 OpenOCD RTT 服务时
+npm.cmd run tui -- rtt --record --duration 60
+npm.cmd run tui -- replay last
+npm.cmd run tui -- analyze last
+npm.cmd test
+~~~
+
+录制保存在 desktop/backend/sessions/UTC时间/，包含 events.jsonl 和 report.md。目录已忽略，可能包含本机端口、网络地址及门禁状态，长期录制请关注磁盘空间。replay 和 analyze 也可把 last 换成文件路径，包括原 Python 工具的 events.jsonl。新工具记录含来源和连接事件，请用本工具回放。原 Python 工具仍可独立输出 CSV。
+
+F8 在所有实时模式记录电脑侧时间，RTT 模式另附标记前后各 5 秒统计，前段最多缓存 4096 条，断开重连时清空前段缓存。序号缺口不等于传感器漏采。观测间隔大于 30 ms 仅用于提醒排查。退出码 2 表示结束时没有有效遥测且没有收到 RTT 行。

@@ -5,6 +5,8 @@
 3. 看到“正在接收”后先录制 5 秒。在采集窗口有焦点时按 F8 标记，继续操作至少 5 秒后按 Q 结束。程序只关闭自己启动的 OpenOCD。日志在 `sessions/日期时间/`，不提交 Git。
 4. `events.jsonl` 保存原始记录，`events.md` 汇总全程和标记窗口，`mark-001.csv` 等文件按电脑接收时间截取。串流积压会影响 F8 对齐。用 `python capture.py --replay sessions/目录名/events.jsonl` 重建报告。
 
+也可使用 [Node 开发终端](../../desktop/backend/TUI.md) 菜单 3 启动同一套 OpenOCD 配置。两套采集器选一个运行。
+
 ## 字段
 
 通道 0，每条 20 字节，小端 `<2sBBIIII`，依次为 HG、类型、版本 1、序号、板上毫秒、a、b。开机后 32 位计数可能回绕。序号缺口可能来自 4096 字节环形缓冲满，不能直接当作传感器漏采。

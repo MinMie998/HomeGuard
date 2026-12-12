@@ -2,6 +2,8 @@
 
 ## 2026-12-12 · FreeRTOS 联调分支
 
+**[Node 开发终端](../desktop/backend/TUI.md)**　入口 desktop/HomeGuard.cmd。后端测试已增至 15 项，含 RTT 解码与窗口、HTTP 恢复和命令行测试。Windows 模拟录制、F8 标记、退出、报告、TCP 回环已验证。ST-LINK、串口、ESP32 仍待实机联调。
+
 **升级顺序**　先更新 Android、上位机与 ESP32，最后更新 STM32。帧 07 长度保持 2 字节，结果码扩展为 0–5。旧网关和旧上位机会拒收 2–5，新客户端可读取旧数据。详见 [帧格式](../stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md)。
 
 本轮回归通过网关 CTest 3 组、Node 10 项、浏览器 5 项、Android 25 项与 Debug APK、安防/读卡/IMU 主机测试和 RTT 离线回放。ESP32 应用分区余量约 15%。没有烧录或真机测量。
