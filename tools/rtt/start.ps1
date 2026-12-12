@@ -1,4 +1,4 @@
-param([switch]$Tui)
+param([switch]$Tui, [string]$Executable)
 $ErrorActionPreference = 'Stop'
 $exe = (Get-Command openocd.exe -ErrorAction SilentlyContinue).Source
 if (!$exe) {
@@ -20,7 +20,11 @@ try {
     }
     if ($i -eq 100) { throw "OpenOCD timeout. See $log" }
     if ($Tui) {
-        node (Join-Path $PSScriptRoot '../../desktop/backend/dist/cli/main.js') rtt --record
+        if ($Executable) {
+            & $Executable rtt --record
+        } else {
+            node (Join-Path $PSScriptRoot '../../desktop/backend/dist/cli/main.js') rtt --record
+        }
         if ($LASTEXITCODE -ne 0) { throw 'RTT capture stopped without valid data.' }
     } else {
         python (Join-Path $PSScriptRoot 'capture.py')

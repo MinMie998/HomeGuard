@@ -10,6 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
+    "pack:win": "npm run build && npm ci --prefix packaging --ignore-scripts && node packaging/build.mjs",
     "tui": "node dist/cli/main.js",
     "test": "npm run build && node --test"
   },

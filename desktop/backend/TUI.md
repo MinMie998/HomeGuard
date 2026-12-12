@@ -1,5 +1,15 @@
 # HomeGuard 开发终端
 
+## Windows x64 单文件版
+
+双击本机构建产物 `desktop/dist/HomeGuard.exe` 直接进入菜单。只复制这个文件即可，用户端无需 Node.js 或 npm。菜单 3 仍需 PowerShell 7、OpenOCD 和 ST-LINK。运行 `HomeGuard.exe licenses` 查看第三方许可。
+
+EXE 将主题和录制保存在 `%LOCALAPPDATA%\HomeGuard\sessions`，菜单 8 可打开。原生串口库和诊断脚本按内容哈希释放到同级 runtime 目录。源码版记录目录独立，旧记录可用 `HomeGuard.exe replay "完整路径\events.jsonl"` 查看。
+
+在 Windows x64 的 desktop/backend 下运行 `npm.cmd ci` 和 `npm.cmd run pack:win` 重新构建。需联网下载 packaging 目录锁定的工具、Node 运行时和对应许可，使用系统 curl.exe。输出 EXE 与 SHA256 文件仅在本地生成，未签名。构建结束会运行 devices 验证原生串口插件。
+
+## 源码启动
+
 Windows 双击 [HomeGuard.cmd](../HomeGuard.cmd)。需要 Node.js 20.3+（本机验证 24.21）和 npm。菜单 3 启动 OpenOCD 时需要 PowerShell 7。缺少本地编译器时首次启动会联网安装锁定依赖。菜单每次重新编译 TypeScript，不会烧录设备。
 
 | 菜单 | 使用场景 |

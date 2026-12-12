@@ -2,11 +2,10 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emitKeypressEvents, type Key } from "node:readline";
-import { fileURLToPath } from "node:url";
+import { root, rttArgs } from "./platform.js";
 import { SerialPort } from "serialport";
 import { fit, measure, safe, themes } from "./view.js";
 
-export const root = fileURLToPath(new URL("../../sessions/", import.meta.url));
 const preference = join(root, "theme.txt");
 export function loadTheme() {
   try {
@@ -247,15 +246,16 @@ export async function launch(run: (args: string[]) => Promise<string | void>) {
         if (action === "3") {
           menu.status = "正在连接 ST-LINK …";
           process.stdout.write("\x1b[H" + menu.render(process.stdout.columns, process.stdout.rows));
-          const script = fileURLToPath(new URL("../../../../tools/rtt/start.ps1", import.meta.url));
+          const args = rttArgs();
           process.stdin.pause();
           process.stdin.setRawMode(false);
-          const result = spawnSync("pwsh.exe", ["-NoProfile", "-File", script, "-Tui"], {
+          const result = spawnSync("pwsh.exe", args, {
             stdio: ["inherit", "inherit", "pipe"],
           });
           process.stdin.setRawMode(true);
           process.stdin.resume();
-          if (result.error) throw result.error;
+          if (result.error)
+            throw (result.error as NodeJS.ErrnoException).code === "ENOENT" ? Error("启动诊断需要 PowerShell 7") : result.error;
           menu.status =
             result.status === 0 ? "诊断结束，按 7 查看报告" : "连接失败，请检查 ST-LINK 和 Debug 固件";
         } else {

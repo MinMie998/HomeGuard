@@ -9,7 +9,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { finished } from "node:stream/promises";
-import { launch, root, loadTheme, saveTheme } from "./menu.js";
+import { root, packaged, notices } from "./platform.js";
+import { launch, loadTheme, saveTheme } from "./menu.js";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { SerialPort } from "serialport";
@@ -56,7 +57,13 @@ async function main(args = process.argv.slice(2), embedded = false): Promise<str
       help: { type: "boolean", short: "h" },
     },
   });
-  if (values.help) return console.log(help);
+  if (values.help)
+    return console.log(
+      packaged
+        ? help.replace("npm run tui --", "HomeGuard.exe") + "\n  licenses         第三方许可"
+        : help,
+    );
+  if (packaged && mode === "licenses") return console.log(notices());
   if (mode === "menu") return launch((argv) => main(argv, true));
   if (mode === "devices") {
     const ports = await SerialPort.list();
@@ -252,7 +259,7 @@ async function main(args = process.argv.slice(2), embedded = false): Promise<str
   }
   if (embedded) return out ? "已保存录制，按 7 查看报告" : fromFile ? "回放结束" : "已断开连接";
 }
-main().catch((err) => {
+main(packaged && process.argv.length === 2 ? ["menu"] : process.argv.slice(2)).catch((err) => {
   console.error(safe(err.message));
   process.exitCode = 1;
 });
