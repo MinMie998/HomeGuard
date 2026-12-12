@@ -5,6 +5,8 @@ while ($true) {
     Write-Host @"
 
   HOMEGUARD   /   开发终端
+  进入后按 T 切换主题，5-8 直选，空格冻结对比
+
   1   体验传感器模拟
   2   体验 RTT 性能模拟
   3   连接 ST-LINK 并录制性能   (Debug)

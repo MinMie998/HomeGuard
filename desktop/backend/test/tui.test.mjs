@@ -114,3 +114,52 @@ test("CLI rejects ambiguous inputs and exits on timed demo", () => {
   assert.equal(demo.status, 0, demo.stderr);
   assert.match(demo.stdout, /1420/);
 });
+
+test("four layouts preserve the same values, status and navigation at narrow and normal widths", () => {
+  const m = new Monitor();
+  m.source = "模拟 demo-rtt";
+  m.rows = 8;
+  m.last = 10;
+  m.gaps = [20, 34, 21];
+  m.peak.gap = 34;
+  m.slow = 1;
+  for (const [width, height] of [
+    [38, 16],
+    [58, 20],
+    [80, 24],
+    [120, 34],
+  ]) {
+    for (const [i, name] of ["彩色监控", "字符仪表", "现代面板", "霓虹终端"].entries()) {
+      for (let tab = 0; tab < 4; tab++) {
+        const text = view(m, 100, tab, "REC", width, height, -1, i, true).replace(
+          /\x1b\[[0-9;]*[mKJ]/g,
+          "",
+        );
+        assert.ok(text.includes(name) && text.includes("已冻结") && text.includes("T 主题"));
+        if (tab === 0) assert.match(text, /21 ms/);
+        if (tab === 1) assert.match(text, /任务栈最小余量/);
+        const lines = text.split("\r\n");
+        assert.ok(lines.length < height);
+        for (const line of lines)
+          assert.ok(
+            line.replace(/[\u4e00-\u9fff\uff00-\uffef\u3000-\u303f]/g, "XX").length < width,
+            line,
+          );
+      }
+    }
+  }
+});
+
+test("door alarm takes priority and stale readings disappear in every theme", () => {
+  const m = new Monitor();
+  const data = new TelemetryStore("serial").snapshot;
+  data.connection.connected = true;
+  data.lastFrame = { uptimeMs: 1, sequence: 2, receivedAt: "time" };
+  data.security = { doorAlarm: true, nearAlarm: true, doorState: "forced" };
+  m.add({ name: "source", text: "serial COM5", host_ms: 0 });
+  m.add({ name: "state", data, host_ms: 50 });
+  for (let i = 0; i < 4; i++) {
+    assert.match(view(m, 100, 0, "REC", 80, 24, 0, i), /门异常/);
+    assert.doesNotMatch(view(m, 1600, 0, "REC", 80, 24, 0, i), /门异常/);
+  }
+});

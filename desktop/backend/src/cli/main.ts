@@ -6,6 +6,7 @@ import {
   mkdirSync,
   existsSync,
   readdirSync,
+  readFileSync,
   writeFileSync,
 } from "node:fs";
 import { finished } from "node:stream/promises";
@@ -16,7 +17,7 @@ import { SerialPort } from "serialport";
 import { input } from "./inputs.js";
 import { Monitor, parseLine } from "./model.js";
 import type { Entry } from "./model.js";
-import { view, safe } from "./view.js";
+import { view, safe, themes } from "./view.js";
 
 const root = fileURLToPath(new URL("../../sessions/", import.meta.url));
 const help = `HomeGuard TUI   npm run tui -- <模式> [参数]
@@ -87,8 +88,22 @@ async function main() {
   const monitor = new Monitor(),
     ctrl = new AbortController(),
     { signal } = ctrl;
-  let tab = mode.includes("rtt") ? 1 : 0,
-    frozen = false,
+  const preference = join(root, "theme.txt");
+  let theme = 0;
+  if (interactive && existsSync(preference)) {
+    try {
+      const saved = readFileSync(preference, "utf8").trim();
+      theme = Math.max(
+        0,
+        themes.findIndex((t) => t.name === saved),
+      );
+    } catch {
+      /* 主题文件不可读时使用默认样式。 */
+    }
+  }
+  let frozen: { data: Monitor; time: number } | undefined;
+  let tab = 0,
+    part = 0,
     at = 0;
   const start = performance.now();
   const now = () => Math.round(performance.now() - start);
@@ -115,35 +130,55 @@ async function main() {
     }
   }
   function draw() {
-    if (!interactive || frozen) return;
+    if (!interactive) return;
     const badge = fromFile ? "回放" : out ? "REC" : "实时";
     process.stdout.write(
       "\x1b[H" +
         view(
-          monitor,
-          fromFile ? Math.max(now(), at) : now(),
+          frozen?.data ?? monitor,
+          frozen?.time ?? (fromFile ? Math.max(now(), at) : now()),
           tab,
           badge,
           process.stdout.columns,
           process.stdout.rows,
+          part,
+          theme,
+          !!frozen,
         ),
     );
   }
   const stop = () => ctrl.abort();
   function key(_: string, k: { name: string; ctrl: boolean }) {
     if (k.name === "q" || (k.ctrl && k.name === "c")) stop();
-    if (/^[1-4]$/.test(k.name)) tab = Number(k.name) - 1;
+    if (/^[1-4]$/.test(k.name)) {
+      tab = Number(k.name) - 1;
+      part = 0;
+    }
+    if (k.name === "left") part--;
+    if (k.name === "right") part++;
     if (k.name === "f8" && !fromFile) accept({ name: "mark", host_ms: now() });
     if (k.name === "space") {
-      frozen = !frozen;
-      if (frozen) process.stdout.write("\x1b[H\x1b[2K  暂停显示 / 采集继续    空格恢复");
+      // 仅冻结展示用的数据，记录和统计继续接收新样本。
+      frozen = frozen
+        ? undefined
+        : { data: structuredClone(monitor), time: fromFile ? Math.max(now(), at) : now() };
     }
+    if (k.name === "t" || k.name === "tab" || /^[5-8]$/.test(k.name)) {
+      theme = /^[5-8]$/.test(k.name) ? Number(k.name) - 5 : (theme + 1) % themes.length;
+      try {
+        mkdirSync(root, { recursive: true });
+        writeFileSync(preference, themes[theme].name);
+      } catch {
+        /* 只读目录下仍可在本次会话切换。 */
+      }
+    }
+    if (frozen) frozen.data.marks = monitor.marks;
     draw();
   }
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   const timer = seconds ? setTimeout(stop, seconds * 1000) : undefined;
-  const refresh = interactive ? setInterval(draw, 125) : undefined;
+  const refresh = interactive ? setInterval(draw, 250) : undefined;
   try {
     if (interactive) {
       emitKeypressEvents(process.stdin);
@@ -208,7 +243,13 @@ async function main() {
     "",
     "— 表示无观测。RTT 序号缺口可能放大 IMU 间隔。",
   ].join("\n");
-  console.log(report);
+  if (!interactive) console.log(report);
+  else {
+    console.log("\n  " + safe(monitor.source) + "    已结束\n");
+    console.log("  操作标记    " + monitor.marks.length + " 次");
+    if (monitor.rows) console.log("  最长采样间隔    " + (monitor.peak.gap ?? "—") + " ms");
+    if (out) console.log("\n  完整报告已保存，菜单 7 可查看汇总。");
+  }
   if (out) {
     writeFileSync(join(folder, "report.md"), report + "\n");
     console.log(folder);
