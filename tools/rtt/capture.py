@@ -12,7 +12,7 @@ FRAME = struct.Struct("<2sBBIIII")
 MASK = 0xffffffff
 NAMES = ("", "imu", "wait_ms", "bus_timeout", "hold_ms", "late_ms",
          "uart_drops", "queue", "stack", "comm_stack", "ui_ms",
-         "command_drop", "page_us", "render_us")
+         "command_drop", "page_us", "render_us", "sensor_parts_ms", "sensor_cycle_ms")
 
 
 class Decoder:
@@ -55,6 +55,8 @@ def describe(rows):
         f'最长切页 {peak("page_us")} μs，UI 慢调用峰值 {peak("ui_ms")} ms',
         f'渲染、复制上报峰值分别为 {peak("render_us")}、{peak("render_us", "b")} μs',
         f'任务栈最小余量（字节） Sensor {peak("stack", op=min)} / LVGL {peak("stack","b",min)} / Comm {peak("comm_stack",op=min)}',
+        f'Sensor 整轮峰值 {peak("sensor_cycle_ms")} ms，采集与计算 {peak("sensor_parts_ms")} ms，读卡 {peak("sensor_parts_ms","b")} ms',
+        f'非周期消息累计丢弃峰值 {peak("sensor_cycle_ms","b")}，任务超期 {sum(r["name"] == "late_ms" for r in rows)} 次',
         f'串口累计丢弃峰值 PC {peak("uart_drops")} / ESP {peak("uart_drops","b")}，发送队列累计丢弃峰值 {peak("queue")}',
     ]
 

@@ -6,8 +6,7 @@
 
 void HomeGuardRtos_Start(void (*runApplication)(void));
 void HomeGuardRtos_Run(void);
-bool Bus_Take(void);
-void Bus_Give(void);
+#include "i2c_bus.h"
 void Ui_PostRange(HcSr04Result result, uint32_t mm);
 void Ui_PostImu(const Mpu6050Sample *sample, const ImuMotion *motion);
 void Comm_PostEvent(TelemetryEvent event);

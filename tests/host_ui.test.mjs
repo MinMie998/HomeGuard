@@ -134,3 +134,27 @@ test("RTOS 安防与刷卡分片、非法枚举、状态过期及重启", () => 
   store.push(Buffer.from("a55a01010100000000000001ad32", "hex"));
   assert.equal((store.snapshot || store.data).lastCard, null);
 });
+
+test("名单命中不等于授权，蜂鸣器停顿仍显示告警模式", () => {
+  const { window } = load(["transport", "store"]);
+  const store = new window.HomeGuardTransport.LocalTelemetryStore("web_serial");
+  const ui = window.HomeGuardStore;
+  store.setConnection(true);
+  ui.setMode("web_serial");
+  function update(hex) {
+    store.push(Buffer.from(hex, "hex"));
+    const snap = store.snapshot || store.data;
+    ui.applyTelemetrySnapshot(snap, 10);
+    return snap.lastCard;
+  }
+  const blocked = update("a55a010603010001000000011200d4c6a55a0107020200020000000105a9b1");
+  assert.equal(blocked.allowed, true);
+  assert.equal(blocked.result, "alarm");
+  assert.equal(ui.state.derived.buzzerOn, true);
+  assert.notEqual(ui.state.rfidState, "valid");
+  assert.equal(update("a55a01070203000300000002010da6").result, "unknown");
+  assert.notEqual(ui.state.rfidState, "valid");
+  assert.equal(update("a55a01060304000400000001100459eea55a0107020500050000000202449b").result, "granted");
+  assert.equal(ui.state.rfidState, "valid");
+  assert.equal(ui.state.derived.buzzerOn, false);
+});

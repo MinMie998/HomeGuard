@@ -144,7 +144,7 @@ static void test_security(void)
 {
     HgTelemetry rx = {0};
     HgSnapshot s;
-    HgNetwork net = {0};
+    HgNetwork net = {.uptime_s = 3600, .min_heap_bytes = 23000};
     char json[1536];
     send(&rx, 3, (uint8_t[26]){0}, 26, 1, 1, 1);
     send(&rx, 6, (uint8_t[]){3, 30, 0}, 3, 2, 2, 2);
@@ -156,7 +156,19 @@ static void test_security(void)
     assert(hg_state_json(json, sizeof json, &s, &net, 6));
     assert(strstr(json, "\"doorState\":\"forced\"") && strstr(json, "\"buzzerActive\":true"));
     assert(strstr(json, "\"source\":\"hce\",\"allowed\":false"));
-    send(&rx, 3, (uint8_t[26]){0}, 26, 6, 6, 1400);
+    assert(strstr(json, "\"result\":\"denied\""));
+    assert(strstr(json, "\"gatewayUptimeSec\":3600,\"minFreeHeapBytes\":23000"));
+    for (unsigned i = 1; i <= 6; ++i) {
+        const char *results[] = {"", "unknown", "granted", "no_reference", "not_closed", "alarm", "alarm"};
+        send(&rx, 7, (uint8_t[]){1, (uint8_t)i}, 2, 5+i, 5+i, 5+i);
+        hg_telemetry_snapshot(&rx, &s, 5+i);
+        assert(hg_state_json(json, sizeof json, &s, &net, 5+i));
+        char expected[80];
+        snprintf(expected, sizeof expected, "\"allowed\":true,\"result\":\"%s\"", results[i]);
+        assert(strstr(json, expected));
+    }
+    assert(s.bad_frames == 3);
+    send(&rx, 3, (uint8_t[26]){0}, 26, 12, 12, 1400);
     hg_telemetry_snapshot(&rx, &s, 1502);
     assert(!s.security.present && s.card.present && s.imu_status == HG_IMU_CALIBRATING);
     send(&rx, 1, (uint8_t[]){1}, 1, 0, 0, 1510);

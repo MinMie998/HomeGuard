@@ -259,7 +259,8 @@
       d.doorOpen = sec.doorState === "authorized" || sec.doorState === "forced";
       d.doorState = ({ authorized: "legal_open", forced: "forced_open" })[sec.doorState] || sec.doorState;
       d.alarmMode = sec.doorAlarm ? "forced_entry" : sec.nearAlarm ? "intrusion" : "none";
-      d.buzzerOn = sec.buzzerActive;
+      // 轮询可能跳过短响，告警间歇仍处于工作模式。
+      d.buzzerOn = sec.doorAlarm || sec.buzzerActive;
       d.ledRed = sec.nearAlarm || sec.doorAlarm;
       d.ledGreen = live.device.ready === true;
       d.themeState = d.ledRed ? "alarm" : sec.authorizationSeconds ? "disarmed" : "standby";
@@ -513,14 +514,18 @@
     live.imuBias = live.connected && snapshot.imuBias ? snapshot.imuBias.biasMdps : null;
     live.security = live.connected ? snapshot.security || null : null;
     var card = live.connected ? snapshot.lastCard : null;
-    state.rfidState = !live.security?.rfidOnline ? "reserved" : !card ? "idle" : card.allowed ? "valid" : "invalid";
+    var verdict = card && (!card.allowed ? "denied" : card.result || "unknown");
+    var detail = ({denied: "卡片不在名单", granted: "本次已授权", no_reference: "门状态未知，未授权",
+      not_closed: "门未关，未授权", alarm: "告警未解除，未授权"})[verdict] || "卡片在名单，授权结果未知";
+    state.rfidState = !live.security?.rfidOnline ? "reserved" : !card ? "idle" :
+      verdict === "granted" ? "valid" : verdict === "denied" ? "invalid" : "unconfirmed";
     state.rfidUid = card ? (card.source === "hce" ? "手机 NFC" : "实体卡") : "--";
     state.rfidOwner = !live.security ? "暂无读卡状态" : !live.security.rfidOnline ? "读卡器离线" :
-      !card ? "等待读卡" : card.allowed ? "最近刷卡通过" : "最近刷卡拒绝";
+      !card ? "等待读卡" : detail;
     var cardKey = card && card.sequence + "/" + card.uptimeMs;
     if (cardKey && cardKey !== live.cardKey) {
       state.rfidPulseAt = performance.now();
-      logEvent(card.allowed ? "ok" : "alarm", "rfid", state.rfidUid + " · " + (card.allowed ? "通过" : "拒绝"));
+      logEvent(verdict === "granted" ? "ok" : verdict === "unknown" ? "info" : "alarm", "rfid", state.rfidUid + " · " + detail);
     }
     live.cardKey = cardKey;
     live.touchCalibration = live.connected ? snapshot.touchCalibration || null : null;

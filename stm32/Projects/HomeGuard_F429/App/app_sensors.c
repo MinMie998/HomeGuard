@@ -1,3 +1,4 @@
+#include "app_config.h"
 #include "app_sensors.h"
 
 #include <stddef.h>
@@ -22,11 +23,6 @@
 #define Telemetry_Range Comm_PostRange
 #define Telemetry_Imu Comm_PostImu
 #endif
-
-#define RANGE_INTERVAL_MS  120U
-#define IMU_INTERVAL_MS     20U
-#define IMU_REPORT_MS      200U
-#define IMU_RETRY_MS      1000U
 
 static void UpdateRange(uint32_t now)
 {
@@ -81,7 +77,7 @@ static void UpdateImu(uint32_t now, bool zeroRequested)
         pendingZero = true;
         zeroAt = now;
     }
-    zeroRequested = pendingZero && ready && now - zeroAt <= 250U;
+    zeroRequested = pendingZero && ready && now - zeroAt <= HG_COMMAND_TTL_MS;
 #endif
     if (now - lastPoll < interval && !(zeroRequested && ready))
     {
@@ -91,7 +87,7 @@ static void UpdateImu(uint32_t now, bool zeroRequested)
 #ifdef HOMEGUARD_USE_FREERTOS
     if (!Bus_Take())
     {
-        if (ready && now - lastPoll > 100U)
+        if (ready && now - lastPoll > MAX_SAMPLE_GAP_MS)
         {
             ImuMotion_InvalidateReference();
             Security_UpdateImu(NULL, now);
@@ -105,7 +101,7 @@ static void UpdateImu(uint32_t now, bool zeroRequested)
     }
     pendingZero = false;
     /* 补偿正常调度抖动，不在掉线或长时间阻塞后追赶历史采样。 */
-    if (ready && !zeroRequested && now - lastPoll < interval + 10U)
+    if (ready && !zeroRequested && now - lastPoll < interval + HG_SENSOR_PERIOD_MS)
         lastPoll += interval;
     else
 #endif

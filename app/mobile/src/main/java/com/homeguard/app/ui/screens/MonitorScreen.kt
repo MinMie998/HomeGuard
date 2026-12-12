@@ -473,10 +473,18 @@ fun MonitorScreen(
                 KeyValueRow(key = "门状态", value = if (sec.doorAlarm) "$door · 门警报" else door)
                 KeyValueRow(key = "读卡器", value = if (sec.rfidOnline) "在线" else "离线")
                 KeyValueRow(key = "授权剩余", value = "${sec.authorizationSeconds} 秒")
-                KeyValueRow(key = "蜂鸣器", value = if (sec.buzzerActive) "响铃中" else "静音")
+                KeyValueRow(key = "蜂鸣器", value = if (sec.doorAlarm) "间歇响铃" else if (sec.buzzerActive) "响铃中" else "静音")
                 snap?.lastCard?.let { card ->
                     val source = if (card.source == "hce") "手机" else "实体卡"
-                    KeyValueRow(key = "最近刷卡", value = "$source · " + if (card.allowed) "通过" else "拒绝")
+                    val description = when (card.result) {
+                        "granted" -> "本次已授权"
+                        "denied" -> "卡片不在名单"
+                        "alarm" -> "告警未解除，未授权"
+                        "not_closed" -> "门未关，未授权"
+                        "no_reference" -> "门状态未知，未授权"
+                        else -> "卡片在名单，授权结果未知"
+                    }
+                    KeyValueRow(key = "最近刷卡", value = "$source · $description")
                 }
             }
             KeyValueRow(

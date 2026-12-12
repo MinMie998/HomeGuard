@@ -455,6 +455,11 @@
               <FilePath>..\BSP\touch.c</FilePath>
             </File>
             <File>
+              <FileName>i2c_bus.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\BSP\i2c_bus.c</FilePath>
+            </File>
+            <File>
               <FileName>rfid_spi.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\BSP\rfid_spi.c</FilePath>
@@ -2456,6 +2461,11 @@
               <FileName>touch.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\BSP\touch.c</FilePath>
+            </File>
+            <File>
+              <FileName>i2c_bus.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\BSP\i2c_bus.c</FilePath>
             </File>
             <File>
               <FileName>rfid_spi.c</FileName>

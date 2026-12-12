@@ -94,6 +94,7 @@ export interface SecurityReading {
 export interface CardReading {
   source: "physical" | "hce";
   allowed: boolean;
+  result: "denied" | "unknown" | "granted" | "no_reference" | "not_closed" | "alarm";
 }
 
 type Payload =
@@ -184,8 +185,9 @@ function decodePayload(type: number, data: DataView): Payload | null {
     }
     case Message.Card: {
       const source = data.getUint8(0), result = data.getUint8(1);
-      if ((source !== 1 && source !== 2) || result > 1) return null;
-      return { kind: "card", reading: { source: source === 1 ? "physical" : "hce", allowed: !!result } };
+      if ((source !== 1 && source !== 2) || result > 5) return null;
+      return { kind: "card", reading: { source: source === 1 ? "physical" : "hce", allowed: !!result,
+        result: (["denied", "unknown", "granted", "no_reference", "not_closed", "alarm"] as const)[result] } };
     }
     case Message.TouchCalibration: {
       const source = (["default", "measured"] as const)[data.getUint8(0)];

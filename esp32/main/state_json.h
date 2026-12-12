@@ -8,6 +8,8 @@ typedef struct {
     char ip[16];
     bool has_rssi;
     int rssi_dbm;
+    uint32_t uptime_s;
+    uint32_t min_heap_bytes;
 } HgNetwork;
 
 size_t hg_state_json(char *buffer, size_t capacity, const HgSnapshot *state,

@@ -101,7 +101,7 @@ static bool valid_payload(uint8_t type, const uint8_t *data, size_t length)
     case MESSAGE_RANGE: return data[0] <= 2;
     case MESSAGE_IMU:   return (data[0] == 0 || data[0] == 1 || data[0] == 3) && data[1] <= 100;
     case MESSAGE_SECURITY: return data[0] <= 3 && data[1] <= 31 && data[2] <= 4;
-    case MESSAGE_CARD: return (data[0] == 1 || data[0] == 2) && data[1] <= 1;
+    case MESSAGE_CARD: return (data[0] == 1 || data[0] == 2) && data[1] <= 5;
     case MESSAGE_TOUCH: return data[0] <= 1;
     default:            return true;
     }
@@ -146,7 +146,7 @@ static void apply_frame(HgSnapshot *state, const uint8_t *frame, uint32_t now_ms
     case MESSAGE_CARD:
         state->card = stamp;
         state->card_source = data[0];
-        state->card_allowed = data[1] != 0;
+        state->card_result = data[1];
         break;
     case MESSAGE_EVENT:
         apply_event(state, stamp, data[0]);

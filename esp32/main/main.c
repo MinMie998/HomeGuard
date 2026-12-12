@@ -3,6 +3,7 @@
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -72,6 +73,8 @@ static esp_err_t state_handler(httpd_req_t *request)
     HgNetwork network;
     hg_wifi_get_network(hg_setup_request_is_direct(request), &network);
 
+    network.uptime_s = (uint32_t)(esp_timer_get_time() / 1000000);
+    network.min_heap_bytes = esp_get_minimum_free_heap_size();
     char json[1536];
     const size_t length = hg_state_json(json, sizeof(json), &state, &network, time);
     if (length == 0) {

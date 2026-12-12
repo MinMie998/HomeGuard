@@ -1,17 +1,10 @@
+#include "app_config.h"
 #include "security.h"
 
 #include <stddef.h>
 
 #include "buzzer.h"
 #include "stm32f429i_discovery.h"
-
-#define RANGE_ALERT_THRESHOLD_MM 300U
-#define DOOR_OPEN_TENTHS          150
-#define DOOR_CLOSED_TENTHS         80
-#define AUTHORIZATION_MS         4000U
-#define BUZZER_ACTIVE_HIGH       true
-#define DOOR_ALARM_BEEP_MS        120U
-#define DOOR_ALARM_PAUSE_MS      1000U
 
 static SecurityStatus state;
 static bool authorizationPending;
@@ -131,13 +124,14 @@ bool Security_CanZeroImu(void)
     return state.door == SECURITY_DOOR_UNKNOWN || state.door == SECURITY_DOOR_CLOSED;
 }
 
-void Security_GrantDoorAuthorization(uint32_t now)
+SecurityGrantResult Security_GrantDoorAuthorization(uint32_t now)
 {
-    if (state.door == SECURITY_DOOR_CLOSED && !state.doorAlarm)
-    {
-        authorizationPending = true;
-        authorizedAt = now;
-    }
+    if (state.doorAlarm) return SECURITY_ALARM_LATCHED;
+    if (state.door == SECURITY_DOOR_UNKNOWN) return SECURITY_NO_REFERENCE;
+    if (state.door != SECURITY_DOOR_CLOSED) return SECURITY_NOT_CLOSED;
+    authorizationPending = true;
+    authorizedAt = now;
+    return SECURITY_GRANTED;
 }
 
 void Security_ClearDoorAlarm(void)

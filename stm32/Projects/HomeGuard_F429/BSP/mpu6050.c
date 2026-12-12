@@ -15,7 +15,10 @@
 #define I2C_ERRORS_SR1       (I2C_SR1_BERR | I2C_SR1_ARLO | I2C_SR1_AF | I2C_SR1_OVR)
 #define I2C_ERROR_FLAGS      (I2C_FLAG_BERR | I2C_FLAG_ARLO | I2C_FLAG_AF | I2C_FLAG_OVR)
 
-/* 触摸 BSP 初始化 I²C3，MPU6050 共用 PA8 和 PC9。 */
+/* RTOS 通过公共总线模块管理 PA8 和 PC9，裸机沿用触摸 BSP。 */
+#ifdef HOMEGUARD_USE_FREERTOS
+#include "i2c_bus.h"
+#endif
 static bool WaitForFlag(uint32_t flag, FlagStatus expected)
 {
     const uint32_t start = SystemTick_GetMilliseconds();
@@ -38,6 +41,10 @@ static void AbortTransfer(void)
         I2C_GenerateSTOP(I2C3, ENABLE);
     }
     I2C_ClearFlag(I2C3, I2C_ERROR_FLAGS);
+#ifdef HOMEGUARD_USE_FREERTOS
+    /* 未接模块产生的普通 NACK 只结束事务，持续忙才复位控制器。 */
+    if (!WaitForFlag(I2C_FLAG_BUSY, RESET)) Bus_Recover();
+#endif
 }
 
 static bool SendAddress(uint8_t direction)

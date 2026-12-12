@@ -147,8 +147,9 @@
     }
     if (type === Message.Card) {
       const source = data.getUint8(0), result = data.getUint8(1);
-      if ((source !== 1 && source !== 2) || result > 1) return null;
-      return { kind: "card", reading: { source: source === 1 ? "physical" : "hce", allowed: !!result } };
+      if ((source !== 1 && source !== 2) || result > 5) return null;
+      return { kind: "card", reading: { source: source === 1 ? "physical" : "hce", allowed: !!result,
+        result: (["denied", "unknown", "granted", "no_reference", "not_closed", "alarm"])[result] } };
     }
     if (type === Message.TouchCalibration) {
       var source = TOUCH_SOURCES[data.getUint8(0)];

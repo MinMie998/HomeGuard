@@ -34,7 +34,7 @@ typedef struct {
     HgStamp card;
     uint8_t door, security_flags, authorization_seconds;
     uint8_t card_source;
-    bool card_allowed;
+    uint8_t card_result;
     uint32_t frames;
     uint32_t bad_frames;
     uint32_t missing_frames;

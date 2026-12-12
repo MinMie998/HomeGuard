@@ -1,3 +1,4 @@
+#include "app_config.h"
 #include "imu_motion.h"
 #include <math.h>
 #include <string.h>
@@ -7,7 +8,6 @@
 #define DEG_TO_RAD                  0.01745329252f
 #define RAD_TO_DEG                 57.29577951f
 #define CALIBRATION_SAMPLES        100U
-#define MAX_SAMPLE_GAP_MS          100U
 #define CALIBRATION_MAX_RATE         3.0f
 #define CALIBRATION_RATE_CHANGE      0.75f
 #define QUIET_GYRO_DPS              0.35f

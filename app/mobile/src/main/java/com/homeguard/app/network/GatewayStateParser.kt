@@ -95,7 +95,9 @@ object GatewayStateParser {
             frames = diagObj?.long("frames") ?: 0L,
             badFrames = diagObj?.long("badFrames") ?: 0L,
             missingFrames = diagObj?.long("missingFrames") ?: 0L,
-            unknownFrames = diagObj?.long("unknownFrames") ?: 0L
+            unknownFrames = diagObj?.long("unknownFrames") ?: 0L,
+            gatewayUptimeSec = diagObj?.long("gatewayUptimeSec"),
+            minFreeHeapBytes = diagObj?.long("minFreeHeapBytes")
         )
 
         return GatewaySnapshot(
@@ -123,11 +125,16 @@ object GatewayStateParser {
                 )
             },
             lastCard = root.obj("lastCard")?.let {
+                val allowed = it.bool("allowed") ?: return@let null
+                val result = it.str("result") ?: if (allowed) "unknown" else "denied"
+                if (result !in setOf("denied", "unknown", "granted", "no_reference", "not_closed", "alarm") ||
+                    allowed != (result != "denied")) return@let null
                 CardInfo(
                     it.str("source")?.takeIf { v -> v == "physical" || v == "hce" } ?: return@let null,
-                    it.bool("allowed") ?: return@let null,
+                    allowed,
                     it.int("sequence") ?: return@let null,
-                    it.long("uptimeMs") ?: return@let null
+                    it.long("uptimeMs") ?: return@let null,
+                    result
                 )
             }
         )

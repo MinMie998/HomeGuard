@@ -55,7 +55,9 @@ data class DiagnosticsInfo(
     val frames: Long,
     val badFrames: Long,
     val missingFrames: Long,
-    val unknownFrames: Long
+    val unknownFrames: Long,
+    val gatewayUptimeSec: Long? = null,
+    val minFreeHeapBytes: Long? = null
 )
 
 data class GatewaySnapshot(
@@ -81,7 +83,10 @@ data class SecurityInfo(
     val authorizationSeconds: Int
 )
 
-data class CardInfo(val source: String, val allowed: Boolean, val sequence: Int, val uptimeMs: Long)
+data class CardInfo(
+    val source: String, val allowed: Boolean, val sequence: Int, val uptimeMs: Long,
+    val result: String = if (allowed) "unknown" else "denied"
+)
 
 fun eventCodeLabel(code: Int): String = when (code) {
     1 -> "固件启动 (boot)"

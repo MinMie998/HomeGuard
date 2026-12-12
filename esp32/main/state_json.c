@@ -118,9 +118,11 @@ size_t hg_state_json(char *buffer, size_t capacity, const HgSnapshot *state,
     }
     json_append(&writer, ",\"lastCard\":");
     if (state->card.present) {
-        json_append(&writer, "{\"source\":\"%s\",\"allowed\":%s,\"sequence\":%u,"
+        static const char *const results[] = {"denied", "unknown", "granted", "no_reference", "not_closed", "alarm"};
+        if (state->card_result >= sizeof results / sizeof results[0]) return 0;
+        json_append(&writer, "{\"source\":\"%s\",\"allowed\":%s,\"result\":\"%s\",\"sequence\":%u,"
                     "\"uptimeMs\":%" PRIu32 "}", state->card_source == 1 ? "physical" : "hce",
-                    boolean(state->card_allowed), (unsigned)state->card.sequence, state->card.uptime_ms);
+                    boolean(state->card_result != 0), results[state->card_result], (unsigned)state->card.sequence, state->card.uptime_ms);
     } else {
         json_append(&writer, "null");
     }
@@ -148,7 +150,9 @@ size_t hg_state_json(char *buffer, size_t capacity, const HgSnapshot *state,
         json_append(&writer, "null");
     }
     json_append(&writer, ",\"diagnostics\":{\"frames\":%" PRIu32 ",\"badFrames\":%" PRIu32
-        ",\"missingFrames\":%" PRIu32 ",\"unknownFrames\":%" PRIu32 "}}",
-        state->frames, state->bad_frames, state->missing_frames, state->unknown_frames);
+        ",\"missingFrames\":%" PRIu32 ",\"unknownFrames\":%" PRIu32
+        ",\"gatewayUptimeSec\":%" PRIu32 ",\"minFreeHeapBytes\":%" PRIu32 "}}",
+        state->frames, state->bad_frames, state->missing_frames, state->unknown_frames,
+        network->uptime_s, network->min_heap_bytes);
     return writer.failed ? 0 : writer.used;
 }

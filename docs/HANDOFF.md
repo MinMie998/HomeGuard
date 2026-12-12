@@ -2,7 +2,14 @@
 
 ## 2026-12-12 · FreeRTOS 联调分支
 
-优先打开 [FreeRTOS 工程](../stm32/Projects/HomeGuard_F429/Experimental/FreeRTOS/README.md)。Debug 和 Release 以及两个裸机 LVGL 目标增量编译通过。ESP-IDF 6.1 构建通过，网关 CTest 3 组、后端 9 项、浏览器 4 项、Android 单元测试与 Debug APK 构建通过。另有 IMU、安防、模拟读卡和 [RTT 离线测试](../tools/rtt/README.md)。下方 12 月 11 日数据保留为裸机基线。
+**升级顺序**　先更新 Android、上位机与 ESP32，最后更新 STM32。帧 07 长度保持 2 字节，结果码扩展为 0–5。旧网关和旧上位机会拒收 2–5，新客户端可读取旧数据。详见 [帧格式](../stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md)。
+
+本轮回归通过网关 CTest 3 组、Node 10 项、浏览器 5 项、Android 25 项与 Debug APK、安防/读卡/IMU 主机测试和 RTT 离线回放。ESP32 应用分区余量约 15%。没有烧录或真机测量。
+
+上板核对时先看 RTT 14/15，比较静止、连续切页、反复读卡和 IMU 掉线时的 Sensor 峰值。分别在未归零、门已开、告警锁存和正常关门时读合法卡，核对结果与授权倒计时。间歇鸣叫停顿期间手机应保持“间歇响铃”。检查网关重启后诊断页运行时间重新计数。
+
+
+优先打开 [FreeRTOS 工程](../stm32/Projects/HomeGuard_F429/Experimental/FreeRTOS/README.md)。Debug 和 Release 以及两个裸机 LVGL 目标全量重编译均为 0 错误。Debug 与裸机文本各 78 条警告，Release 与裸机二进制各 76 条。ESP-IDF 6.1 构建通过，诊断步骤见 [RTT 工具](../tools/rtt/README.md)。下方 12 月 11 日数据保留为裸机基线。
 
 尚未烧录本分支。先用 Debug 测连续切页、拔插 IMU、归零及栈余量。再用 Release 测合法卡、拒绝卡、连续贴卡、4 秒超时和消警，对照 LCD、PC、手机。最后断开路由器并恢复，检查自动热点关闭、错误密码回滚和 API 状态。无 ST-LINK 时无法验收实时 RTT。
 

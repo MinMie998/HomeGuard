@@ -838,6 +838,15 @@ fun DiagScreen(
                 DiagCountCell("缺帧", diag?.missingFrames?.toString() ?: "--", (diag?.missingFrames ?: 0L) > 0, Modifier.weight(1f))
                 DiagCountCell("未知帧", diag?.unknownFrames?.toString() ?: "--", false, Modifier.weight(1f))
             }
+            if (diag?.gatewayUptimeSec != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                val heap = diag.minFreeHeapBytes?.let { "${it / 1024} KiB" } ?: "--"
+                Text(
+                    text = "ESP32 已运行 ${diag.gatewayUptimeSec} 秒 · 最低可用堆 $heap",
+                    style = MonoStyle.copy(fontSize = 11.sp),
+                    color = LabColors.InkSecondary
+                )
+            }
             val lf = monitor.snapshot?.lastFrame
             if (lf != null) {
                 Spacer(modifier = Modifier.height(8.dp))

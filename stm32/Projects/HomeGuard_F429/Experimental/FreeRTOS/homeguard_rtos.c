@@ -4,7 +4,8 @@
 #include "task.h"
 #include "stm32f429i_discovery.h"
 
-#include "semphr.h"
+#include "queue.h"
+#include "app_config.h"
 #include "app_sensors.h"
 #include "buzzer.h"
 #include "stm32f4xx_it.h"
@@ -84,36 +85,13 @@ typedef struct
 } Message;
 
 static Snapshot current;
-static StaticSemaphore_t busMemory;
-static SemaphoreHandle_t bus;
 static StaticQueue_t uiMemory, commandMemory, txMemory, perfMemory;
 static QueueHandle_t ui, commands, tx, perf;
 static uint8_t uiBuffer[sizeof(Snapshot)], commandBuffer[4 * sizeof(Command)];
-static uint8_t txBuffer[16 * sizeof(Message)], perfBuffer[192];
-static volatile uint32_t dropped;
-static uint32_t acquiredAt;
-static volatile uint32_t busTimeouts;
-
-bool Bus_Take(void)
-{
-    const uint32_t start = SystemTick_GetMilliseconds();
-    if (xSemaphoreTake(bus, pdMS_TO_TICKS(5)) != pdTRUE)
-    {
-        ++busTimeouts;
-        Diag_Record(3, 5, busTimeouts);
-        return false;
-    }
-    acquiredAt = SystemTick_GetMilliseconds();
-    if (acquiredAt != start) Diag_Record(2, acquiredAt - start, 0);
-    return true;
-}
-
-void Bus_Give(void)
-{
-    const uint32_t elapsed = SystemTick_GetMilliseconds() - acquiredAt;
-    if (elapsed >= 2U) Diag_Record(4, elapsed, xTaskGetCurrentTaskHandle() == sensorHandle);
-    xSemaphoreGive(bus);
-}
+#define TX_DEPTH 16U
+#define EVENT_RESERVE 4U
+static uint8_t txBuffer[TX_DEPTH * sizeof(Message)], perfBuffer[192];
+static volatile uint32_t dropped, eventDrops;
 
 void Ui_PostRange(HcSr04Result result, uint32_t mm)
 {
@@ -133,14 +111,20 @@ void Ui_PostImu(const Mpu6050Sample *sample, const ImuMotion *motion)
     ++current.imuRevision;
 }
 
-static void Post(const Message *msg)
+/* IMU 和测距只有最高优先级 Sensor 生产。保留 FIFO 顺序，避免旧样本覆盖掉线事件。 */
+static bool Post(const Message *msg)
 {
-    if (xQueueSend(tx, msg, 0) != pdTRUE)
+    const bool periodic = msg->kind == IMU || msg->kind == RANGE;
+    if ((periodic && uxQueueSpacesAvailable(tx) <= EVENT_RESERVE) ||
+        xQueueSend(tx, msg, 0) != pdTRUE)
     {
         taskENTER_CRITICAL();
         ++dropped;
+        if (!periodic) ++eventDrops;
         taskEXIT_CRITICAL();
+        return false;
     }
+    return true;
 }
 
 void Comm_PostEvent(TelemetryEvent event)
@@ -203,7 +187,7 @@ static void PublishStatus(uint32_t now)
     key = msg.a | (msg.b << 8) | (msg.c << 16);
     if (key != previous || now - last >= 1000U)
     {
-        Post(&msg);
+        if (!Post(&msg)) return;
         previous = key;
         last = now;
     }
@@ -218,31 +202,56 @@ static void RunSensor(void *context)
     {
         Command cmd = {SCREEN_SECURITY_NONE};
         uint32_t now = SystemTick_GetMilliseconds();
+#ifdef HOMEGUARD_ENABLE_RTT
+        static uint32_t windowStart, maxSensors, maxReader, maxCycle;
+        const uint32_t started = now;
+        uint32_t readerStart, elapsed;
+#endif
         ReaderEvent card;
-        if (xQueueReceive(commands, &cmd, 0) == pdTRUE && now - cmd.at > 250U)
+        if (xQueueReceive(commands, &cmd, 0) == pdTRUE && now - cmd.at > HG_COMMAND_TTL_MS)
         {
             cmd.action = SCREEN_SECURITY_NONE;
             cmd.zero = false;
         }
         AppSensors_Update(now, cmd.zero);
         now = SystemTick_GetMilliseconds();
+#ifdef HOMEGUARD_ENABLE_RTT
+        readerStart = now;
+        elapsed = now - started;
+        if (elapsed > maxSensors) maxSensors = elapsed;
+#endif
         if (Reader_Poll(now, &card))
         {
             Message msg = {CARD};
             msg.a = card.source;
-            msg.b = card.allowed;
-            if (card.allowed) Security_GrantDoorAuthorization(now);
+            msg.b = card.allowed ? Security_GrantDoorAuthorization(now) : SECURITY_CARD_DENIED;
             Post(&msg);
         }
 #if HOMEGUARD_ENABLE_TEST_AUTH
         if (cmd.action == SCREEN_SECURITY_TEST_AUTH) Security_GrantDoorAuthorization(now);
+#endif
+        now = SystemTick_GetMilliseconds();
+#ifdef HOMEGUARD_ENABLE_RTT
+        elapsed = now - readerStart;
+        if (elapsed > maxReader) maxReader = elapsed;
 #endif
         if (cmd.action == SCREEN_SECURITY_CLEAR) Security_ClearDoorAlarm();
         Buzzer_Update(now);
         Security_GetStatus(now, &current.security);
         PublishStatus(now);
         xQueueOverwrite(ui, &current);
-        if (xTaskDelayUntil(&wake, pdMS_TO_TICKS(10)) == pdFALSE)
+#ifdef HOMEGUARD_ENABLE_RTT
+        elapsed = SystemTick_GetMilliseconds() - started;
+        if (elapsed > maxCycle) maxCycle = elapsed;
+        if (now - windowStart >= 1000U)
+        {
+            Diag_Record(14, maxSensors, maxReader);
+            Diag_Record(15, maxCycle, eventDrops);
+            maxCycle = maxSensors = maxReader = 0;
+            windowStart = now;
+        }
+#endif
+        if (xTaskDelayUntil(&wake, pdMS_TO_TICKS(HG_SENSOR_PERIOD_MS)) == pdFALSE)
         {
             Diag_Record(5, xTaskGetTickCount() - wake, 0);
             wake = xTaskGetTickCount();
@@ -286,7 +295,7 @@ static void RunComm(void *context)
             Diag_Record(7, dropped, peak);
             Diag_Record(8, uxTaskGetStackHighWaterMark(sensorHandle) * 4U,
                            uxTaskGetStackHighWaterMark(uiHandle) * 4U);
-            Diag_Record(9, uxTaskGetStackHighWaterMark(commHandle) * 4U, busTimeouts);
+            Diag_Record(9, uxTaskGetStackHighWaterMark(commHandle) * 4U, Bus_TimeoutCount());
         }
     }
 }
@@ -334,12 +343,11 @@ void HomeGuardRtos_Start(void (*runApplication)(void))
 {
     SystemCoreClockUpdate();
     application = runApplication;
-    bus = xSemaphoreCreateMutexStatic(&busMemory);
     ui = xQueueCreateStatic(1, sizeof(Snapshot), uiBuffer, &uiMemory);
     commands = xQueueCreateStatic(4, sizeof(Command), commandBuffer, &commandMemory);
-    tx = xQueueCreateStatic(16, sizeof(Message), txBuffer, &txMemory);
+    tx = xQueueCreateStatic(TX_DEPTH, sizeof(Message), txBuffer, &txMemory);
     perf = xQueueCreateStatic(1, sizeof(perfBuffer), perfBuffer, &perfMemory);
-    configASSERT(bus && ui && commands && tx && perf);
+    configASSERT(ui && commands && tx && perf);
     uiHandle = xTaskCreateStatic(RunApplication, "LVGL", 1536, NULL, 2, appStack, &appTask);
     configASSERT(uiHandle);
     vTaskStartScheduler();

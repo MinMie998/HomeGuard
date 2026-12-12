@@ -10,6 +10,26 @@ import org.junit.Test
 
 class GatewayStateParserTest {
     @Test
+    fun readsGatewayHealth() {
+        val diag = GatewayStateParser.parse("""{"diagnostics":{"gatewayUptimeSec":3601,"minFreeHeapBytes":24576}}""").diagnostics
+        assertEquals(3601L, diag.gatewayUptimeSec)
+        assertEquals(24576L, diag.minFreeHeapBytes)
+        assertNull(GatewayStateParser.parse("{}").diagnostics.gatewayUptimeSec)
+    }
+
+    @Test
+    fun distinguishesCardAndGrant() {
+        fun parseCard(extra: String) = GatewayStateParser.parse(
+            """{"lastCard":{"source":"physical","allowed":true,"sequence":5,"uptimeMs":10$extra}}"""
+        ).lastCard
+        assertEquals("unknown", parseCard("")?.result)
+        for (code in listOf("granted", "alarm", "not_closed", "no_reference")) {
+            assertEquals(code, parseCard(""","result":"$code"""")?.result)
+        }
+        assertNull(parseCard(""","result":"denied""""))
+    }
+
+    @Test
     fun readsSecurityAndCard() {
         val snap = GatewayStateParser.parse("""{"imuStatus":"needs_reference",
             "security":{"doorState":"forced","nearAlarm":false,"doorAlarm":true,

@@ -2,10 +2,17 @@
 
 #include "stm32f429i_discovery_ioe.h"
 
+#ifdef HOMEGUARD_USE_FREERTOS
+#include "i2c_bus.h"
+#endif
 static uint32_t timeoutCount;
 
 uint8_t IOE_TimeoutUserCallback(void)
 {
+#ifdef HOMEGUARD_USE_FREERTOS
+    ++timeoutCount;
+    Bus_Recover();
+#else
     I2C_InitTypeDef i2c;
 
     ++timeoutCount;
@@ -19,6 +26,7 @@ uint8_t IOE_TimeoutUserCallback(void)
     i2c.I2C_Ack = I2C_Ack_Enable;
     I2C_Init(IOE_I2C, &i2c);
     I2C_Cmd(IOE_I2C, ENABLE);
+#endif
     return 0U;
 }
 

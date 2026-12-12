@@ -240,3 +240,17 @@ test("RTOS 安防与刷卡分片、非法枚举、状态过期及重启", () => 
   store.push(Buffer.from("a55a01010100000000000001ad32", "hex"));
   assert.equal((store.snapshot || store.data).lastCard, null);
 });
+
+test("card results distinguish legacy allowlist, grant and rejection", () => {
+  const store = new TelemetryStore("serial");
+  store.setConnection(true);
+  const results = ["denied", "unknown", "granted", "no_reference", "not_closed", "alarm"];
+  results.forEach((result, code) => {
+    store.push(encodeFrame(Message.Card, code, code, Uint8Array.of(1, code)));
+    assert.equal(store.snapshot.lastCard.result, result);
+    assert.equal(store.snapshot.lastCard.allowed, code !== 0);
+  });
+  store.push(encodeFrame(Message.Card, 6, 6, Uint8Array.of(1, 6)));
+  assert.equal(store.snapshot.diagnostics.badFrames, 1);
+  assert.equal(store.snapshot.lastCard.result, "alarm");
+});

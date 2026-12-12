@@ -46,6 +46,9 @@ static void RunHomeGuard(void)
     }
 #endif
     /* 先建立时基，再初始化屏幕和触摸与 MPU6050 共用的 I²C3。 */
+#ifdef HOMEGUARD_USE_FREERTOS
+    Bus_Init();
+#endif
     Screen_Init();
     AppSensors_Init();
 #ifndef HOMEGUARD_USE_FREERTOS

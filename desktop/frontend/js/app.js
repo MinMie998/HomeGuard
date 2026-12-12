@@ -647,7 +647,7 @@
           ? "合法放行"
           : state.rfidState === "invalid"
             ? "非法拒绝"
-            : "待刷卡";
+            : state.rfidState === "unconfirmed" ? "已读卡" : "待刷卡";
     dom.rfidUid.textContent = state.rfidUid;
     dom.rfidOwner.textContent = state.rfidOwner;
     dom.disarmTimeText.textContent =

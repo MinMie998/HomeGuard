@@ -84,13 +84,13 @@ Write-Host "Base64 已复制到剪贴板，请直接粘贴到 ANDROID_KEYSTORE_B
 | `range` | `null` 或对象，`status` 为 `"valid"`、`"no_echo"`、`"out_of_range"`，`distanceMm` 为整数毫米或 `null` |
 | `imuStatus` | `"unknown"`、`"calibrating"`、`"ready"`、`"unavailable"`、`"needs_reference"`（关门后手动归零） |
 | `security` | `null` 或对象。`doorState` 取 unknown、closed、authorized、forced。`nearAlarm`、`doorAlarm`、`buzzerActive`、`needsReference`、`rfidOnline` 为布尔值。`authorizationSeconds` 为 0–4 整数秒 |
-| `lastCard` | `null` 或最近一次结果。`source` 为 physical 或 hce，`allowed` 为布尔值，`sequence` 为 u16，`uptimeMs` 为 u32 毫秒 |
+| `lastCard` | `null` 或最近一次结果。`source` 为 physical 或 hce，`allowed` 为名单布尔值，`result` 为字符串，枚举和固件码为 0 denied 卡片不在名单、1 unknown 旧固件仅确认命中名单、2 granted 本次已授权、3 no_reference 门状态未知、4 not_closed 门未关、5 alarm 告警未解除，`sequence` 为 u16，`uptimeMs` 为 u32 毫秒 |
 | `imu` | `null` 或对象，含布尔值 `calibrated`、整数 `calibrationPercent`（0–100）、布尔值或 `null` 的 `stationary` |
 | `imu.accelRaw`、`imu.gyroRaw` | 各为 `[x,y,z]`，有符号 int16 原始值。加速度约 16384 LSB/g，陀螺仪约 131 LSB/(°/s) |
 | `imu.anglesDeg` | `null` 或 `{roll,pitch,turn}`，数字单位度，分辨率 0.1°。未校准时为空 |
 | `imuBiasMdps` | `null` 或 `[x,y,z]`，有符号整数，单位毫度每秒 |
 | `touchCalibration` | `null` 或 `{applied,left,right}`，`applied` 为布尔值，`left`、`right` 为 uint16 面板横坐标参考读数 |
 | `lastEvent` | `null` 或 `{code,sequence,uptimeMs}`，`code` 为 uint8，枚举见串口协议。断线期间可保留最近一条历史事件 |
-| `diagnostics` | `frames`、`badFrames`、`missingFrames`、`unknownFrames` 均为 uint32 累计计数。缺帧根据连续有效帧的序号估算 |
+| `diagnostics` | `frames`、`badFrames`、`missingFrames`、`unknownFrames` 均为 uint32 累计计数。缺帧根据连续有效帧的序号估算。`gatewayUptimeSec` 为网关运行秒数，`minFreeHeapBytes` 为启动以来最少可用堆字节数，均为 uint32，旧网关缺省 |
 
-STM32 UART 离线、MPU6050 读取失败或单项测量超时时，前端用 `null` 撤下对应读数。超声波无回波时仍有 `range.status = "no_echo"`。安防快照来自 RTOS 扩展，1500 ms 未更新即过期。刷卡结果仅表示是否命中名单。授权以剩余秒数为准。蜂鸣器短响可能落在两次轮询之间。 [事件枚举和帧格式](../stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md)
+STM32 UART 离线、MPU6050 读取失败或单项测量超时时，前端用 `null` 撤下对应读数。超声波无回波时仍有 `range.status = "no_echo"`。安防快照来自 RTOS 扩展，1500 ms 未更新即过期。旧网关未提供 `result` 时，命中名单显示授权结果未知。仅 `granted` 表示本次授权成功，当前有效期看剩余秒数。蜂鸣器短响可能落在两次轮询之间，按 `doorAlarm` 展示间歇响铃模式。 [事件枚举和帧格式](../stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md)

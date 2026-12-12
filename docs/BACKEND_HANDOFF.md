@@ -78,7 +78,8 @@ type TelemetrySnapshot = {
     nearAlarm: boolean; doorAlarm: boolean; buzzerActive: boolean;
     needsReference: boolean; rfidOnline: boolean; authorizationSeconds: number;
   }) | null;
-  lastCard: (Stamp & { source: "physical" | "hce"; allowed: boolean }) | null;
+  lastCard: (Stamp & { source: "physical" | "hce"; allowed: boolean;
+    result: "denied" | "unknown" | "granted" | "no_reference" | "not_closed" | "alarm" }) | null;
   range: (Stamp & {
     status: "valid" | "no_echo" | "out_of_range";
     distanceMm: number | null; // u16 毫米，厘米显示时除以 10
@@ -208,7 +209,7 @@ type TelemetrySnapshot = {
 | `03` / 26 | `11 flags:u8`，bit 0 已校准、bit 1 静止，可出现 `0/1/3`。 `12 calibrationPercent:u8`（0–100%）。 `13 ax`、`15 ay`、`17 az`、`19 gx`、`21 gy`、`23 gz` 均为 i16 原始计数。 `25 roll`、`29 pitch`、`33 turn` 均为 i32，单位 0.1°，转成度需除以 10，未校准填 0 |
 | `04` / 12 | `11 x`、`15 y`、`19 z` 均为 i32 毫度每秒，除以 1000 得 °/s |
 | `06` / 3 | `11 door:u8` 0 未知、1 关、2 授权开、3 未授权开。`12 flags:u8` bit 0–4 依次为近距告警、门告警、蜂鸣器输出、待归零、读卡器在线。`13 seconds:u8` 剩余 0–4 秒 |
-| `07` / 2 | `11 source:u8` 1 实体、2 手机。`12 allowed:u8` 0 拒绝、1 命中名单 |
+| `07` / 2 | `11 source:u8` 1 实体、2 手机。`12 result:u8` 0 denied 卡片不在名单、1 unknown 旧固件仅确认命中名单、2 granted 本次已授权、3 no_reference 门状态未知、4 not_closed 门未关、5 alarm 告警未解除 |
 | `05` / 5 | `11 source:u8`，0 默认、1 实测。 `12 leftX:u16`、`14 rightX:u16` 为触摸参考读数 |
 
 校验为 CRC-16/CCITT-FALSE。覆盖偏移 2 至负载末尾，排除帧头及 CRC。多项式 `0x1021`、初值 `0xFFFF`、输入输出均不反射、输出异或 `0x0000`。`123456789` 的校验值为 `0x29B1`。帧头字节可能出现在帧内，按长度与 CRC 验证候选帧。以下是固件生成的序号 5、时间 120 ms、距离 286 mm 示例。
@@ -240,9 +241,9 @@ A5 5A 01 02 03 05 00 78 00 00 00 00 1E 01 AD C6
 | 超声波测量有效性、距离 | MCU 按回波时序判定，后端解码 | 直接使用 `range.status` 和 `range.distanceMm`。界面可显示距离刻度，超声波当前上报单个传感器方向的距离 |
 | 姿态、零偏、静止与校准进度 | MCU 计算，后端解码及整理掉线状态 | 直接使用 `imu`、`imuBias` 和 `device.imuStatus` |
 | 近距告警 | MCU 根据有效距离 ≤300 mm 判定 | `security.nearAlarm`。未使用 PIR，不推断人员身份 |
-| RFID 与授权 | MCU 匹配名单，关门且无门告警时授予 4 秒单次开门权限 | `lastCard.allowed` 表示名单结果，`security.authorizationSeconds` 为权限剩余时间 |
+| RFID 与授权 | MCU 匹配名单，关门且无门告警时授予 4 秒单次开门权限 | `lastCard.allowed` 表示名单结果，`lastCard.result === "granted"` 才表示本次授权成功，`security.authorizationSeconds` 为权限剩余时间 |
 | 门与告警 | MCU 在 15° 开门、8° 关门，按绝对值判定 | `security.doorState` 和 `doorAlarm` 分开显示。`needs_reference` 提示关门后手动归零 |
-| 指示灯与蜂鸣器 | MCU 控制 | 红灯按两种告警的逻辑或推导，绿灯无独立遥测，`buzzerActive` 为采样时输出 |
+| 指示灯与蜂鸣器 | MCU 控制 | 红灯按两种告警的逻辑或推导，绿灯无独立遥测，`buzzerActive` 为采样时输出。间歇响铃模式由 `doorAlarm` 表示 |
 
 旧固件无扩展时两个字段均为 `null`。新帧持续到达且安防状态超过 1500 ms 未更新时清空 `security`。浏览器额外检查接收时间。串口没有数据时，Node 快照可能保留末次数据，客户端应核对 `receivedAt`。刷卡和蜂鸣器为快照，慢客户端可能错过中间事件。
 
