@@ -1,8 +1,8 @@
 # HomeGuard LVGL FreeRTOS 实验
 
-在 Keil 打开 [HomeGuard_LVGL_FreeRTOS.uvprojx](../../MDK-ARM/HomeGuard_LVGL_FreeRTOS.uvprojx)，构建目标为 HomeGuard_LVGL_FreeRTOS。串口为 USART1、115200 8N1 文本，烧录文件为 [HomeGuard_LVGL_FreeRTOS.hex](../../MDK-ARM/Objects/FreeRTOS/HomeGuard_LVGL_FreeRTOS.hex)。板卡仍使用已有的 LCD、触摸和传感器接线。
+在 Keil 打开 [HomeGuard_LVGL_FreeRTOS.uvprojx](../../MDK-ARM/HomeGuard_LVGL_FreeRTOS.uvprojx)，选择 `HomeGuard_LVGL_FreeRTOS`。串口为 USART1、115200 8N1 文本，构建后烧录文件位于 `MDK-ARM/Objects/FreeRTOS/HomeGuard_LVGL_FreeRTOS.hex`。板卡沿用已有的 LCD、触摸和传感器接线。
 
-本次验证 FreeRTOS 调度、节拍、任务栈和原有功能。HomeGuard 任务集中处理 LVGL、触摸、采样和安防逻辑，沿用触摸和 MPU6050 共用 I²C3 的顺序。低优先级心跳任务每 500 ms 翻转一次板载绿灯。SysTick 由 FreeRTOS 接管，1 ms 的 Tick Hook 更新原有应用时基。
+当前已通过编译，调度、节拍、栈余量和传感器联动待上板验证。HomeGuard 任务集中处理 LVGL、触摸、采样和安防逻辑，沿用触摸和 MPU6050 共用 I²C3 的顺序。低优先级心跳任务每 500 ms 翻转一次板载绿灯。SysTick 由 FreeRTOS 接管，1 ms 的 Tick Hook 更新原有应用时基。常规双板演示使用裸机 LVGL 目标。 [项目交接](../../../../../docs/HANDOFF.md)
 
 ## 上板观察
 

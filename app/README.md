@@ -2,23 +2,22 @@
 
 本目录包含完整的 **HomeGuard Android 原生应用**（Kotlin + Jetpack Compose，浅色精密铝风格），集成了三项核心能力：
 
-1. **NFC 虚拟门禁卡（Android HCE）**：免 Root 模拟多张门禁卡（默认内置业主主卡 `A1 B2 C3 01`、备用门卡 `A1 B2 C3 02`、未授权访客卡 `DE AD BE 01`），支持自定义 4 字节 Hex UID、前台防系统钱包抢占、感应震动反馈与最近流水。STM32 端 RC522 协议规范见 [RFID_HCE_HANDOFF.md](../docs/RFID_HCE_HANDOFF.md)。
-2. **ESP32-S3 实时安防监控**：支持 `ESP32 热点 (192.168.4.1)`、`局域网自定义 IP` 与 `本地演示 Mock` 一键切换，支持配网页通过 `homeguard://connect?ip=<网关IP>` 一键唤起并自动填入 IP。
-3. **联调工具箱 & 应用内更新**：内置 NFC APDU 实时十六进制抓包监视器、网关帧统计诊断，以及基于 **GitHub Releases**（默认 `MinMie998/HomeGuard`）的应用内检测、进度条下载与一键安装升级。
+1. **NFC 虚拟门禁卡（Android HCE）**支持业主主卡 `A1 B2 C3 01`、备用门卡 `A1 B2 C3 02`、访客测试卡 `DE AD BE 01` 和自定义 4 字节虚拟卡号。App 已实现应用层 APDU 响应，STM32 侧的实际读卡和授权待接入。 [RFID 对接](../docs/RFID_HCE_HANDOFF.md)
+2. **ESP32-S3 实时监控**支持 ESP32 热点、局域网 IP 和本地演示 Mock。可在监控或联调页发起网关发现，找到设备后自动切换。配网页的 **在 HomeGuard App 中打开** 按钮用 `homeguard://connect?ip=<网关IP>` 将地址交给 App。
+3. **联调与应用内更新**包含 APDU 字节监视器、网关帧统计、APK 检查、下载线路测速与切换，以及系统安装入口。
 
 ---
 
 ## 本地构建 APK
 
-环境要求：JDK 21、Android SDK（API 36，配置于 `app/local.properties`）。
+使用 JDK 21 和 Android SDK Platform 36。从仓库根目录执行下方命令。SDK 路径可由 `ANDROID_HOME` 或 `app/local.properties` 的 `sdk.dir` 指定。
 
 ```powershell
-cd D:\.workspace\HomeGuard\app
+Set-Location app
 .\gradlew.bat :mobile:testDebugUnitTest :mobile:assembleDebug
 ```
 
-构建产物位于：
-`app/mobile/build/outputs/apk/debug/mobile-debug.apk`
+构建产物位于 `app/mobile/build/outputs/apk/debug/mobile-debug.apk`，最低运行版本为 Android 9（API 28）。实机刷卡还需要支持 HCE 的 NFC 手机。 [验证状态](../docs/HANDOFF.md#当前功能与验证记录)
 
 ---
 
@@ -26,9 +25,9 @@ cd D:\.workspace\HomeGuard\app
 
 仓库已配置两条 GitHub Actions 工作流：
 - `.github/workflows/android-ci.yml`：每次推送到 `main` 修改 `app/` 时自动跑单元测试并打包 Debug APK。
-- `.github/workflows/android-release.yml`：云端自动跑单测、用你的固定签名密钥编译并签名 Release APK，然后自动发布到 GitHub Releases（附带 `HomeGuard-v<版本号>.apk` 和 `SHA256SUMS.txt`）。
+- `.github/workflows/android-release.yml`：运行单测，用配置的固定签名密钥编译 Release APK，发布 `HomeGuard-v<版本号>.apk`、`SHA256SUMS.txt` 和 `latest.json`。
 
-App 的「联调 → 应用内更新」默认请求 `https://api.github.com/repos/MinMie998/HomeGuard/releases/latest`，无需电脑在手即可直接检测并更新。
+App 在 **联调 → 应用内更新** 先查 GitHub Release 的 `latest.json`，默认仓库为 `MinMie998/HomeGuard`，必要时回退到发布页重定向或 GitHub API。可测速并自动择优、手动选线或填写自定义镜像前缀，下载失败会尝试换线。实机升级前需确认手机能访问该仓库的发布资产，以及新旧 APK 使用相同签名。
 
 ### 第一步：一次性生成签名密钥并填入 GitHub Secrets
 
@@ -68,7 +67,7 @@ Write-Host "Base64 已复制到剪贴板，请直接粘贴到 ANDROID_KEYSTORE_B
 
 ### 首次切换签名的说明
 
-如果你手机里当前装的是第一次本地编出的 `mobile-debug.apk`（Debug 签名），在安装云端 **第一版 Release 签名 APK**（例如 `v1.0.1`）前，请先卸载手机上的旧 Debug 版一次；从第一版 Release 签名版开始，以后每一次发新版本都可以直接在手机 App 内「检查新版本 → 下载 → 一键覆盖升级」（如果国内下载慢，可在「可选下载加速前缀」中填写常用 GitHub 代理前缀）。
+从 Debug 签名切换到 Release 签名时，Android 要求先卸载旧 Debug 版。后续同签名、较高 `versionCode` 的 Release APK 可在 App 内检查、下载，再通过系统安装器覆盖安装。
 
 ---
 

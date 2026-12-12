@@ -1,17 +1,17 @@
 # HomeGuard F429
 
-STM32F429I-Discovery 安防课程工程。当前固件支持 HC-SR04 测距、串口上报、30 cm 红灯告警、IMU 开门声光告警和板载 LCD 安防状态页。PIR 和 RFID 读卡逻辑处于预留阶段。
+STM32F429I-Discovery 安防课程工程。主线使用 [裸机 LVGL 固件](#lvgl-固件)，支持 HC-SR04 测距、30 cm 红灯告警、IMU 开门声光告警、触摸 LCD 和串口遥测。RC522 现有 SPI4 版本寄存器单测，正式读卡与授权待接入。PIR 已退出演示，独立测试仍保留。 [项目交接与验证结果](../../../docs/HANDOFF.md)
 
 ## 工程入口
 
-在 Keil µVision 中打开 `MDK-ARM/HomeGuard_F429.uvprojx`，编译器为 ARM Compiler 5。工程通过相对路径引用固件包里共享的 `Libraries` 和 `Utilities`。
+先按 [依赖说明](../../../docs/dependencies.md#stm32-固件) 导入 ST 固件包，在 Keil µVision 使用 ARM Compiler 5。需要对照普通 LCD 时打开 `MDK-ARM/HomeGuard_F429.uvprojx`。
 
 | 构建目标 | 串口输出 | 固件路径 |
 | --- | --- | --- |
 | `HomeGuard_F429` | 文本日志 | `MDK-ARM/Objects/HomeGuard_F429.hex` |
 | `HomeGuard_F429_Binary` | HomeGuard v1 二进制帧 | `MDK-ARM/Objects/Binary/HomeGuard_F429_Binary.hex` |
 
-[串口协议](Comm/PROTOCOL.md) · [上位机后端与 Vue 对接](../../../desktop/backend/README.md) · [给前端的后端交接文档](../../../docs/BACKEND_HANDOFF.md) · [板载 LVGL 界面设计交接](../../../docs/LVGL_UI_HANDOFF.md) · [LVGL 按键反馈与性能监测交接](../../../docs/LVGL_BUTTON_FEEDBACK_HANDOFF.md) · [Windows SDL2 模拟器](PcSimulator/README.md)
+[串口协议](Comm/PROTOCOL.md) · [上位机后端接入](../../../desktop/backend/README.md) · [板载 LVGL 按键反馈与性能监测](../../../docs/LVGL_BUTTON_FEEDBACK_HANDOFF.md) · [Windows SDL2 模拟器](PcSimulator/README.md)
 
 STM32 无线升级实验已归档，当前演示使用 ST‑LINK 烧录常规固件。 [OTA 实验归档](../../../experiments/ota/README.md)
 
@@ -28,10 +28,12 @@ STM32 无线升级实验已归档，当前演示使用 ST‑LINK 烧录常规固
 
 在 Keil 打开 [HomeGuard_LVGL.uvprojx](MDK-ARM/HomeGuard_LVGL.uvprojx)。这个工程使用 ARM Compiler 5 和 C99，复用 Windows 模拟器中的 `homeguard_ui.c`、`homeguard_assets.c` 和同一版 LVGL。UI 页和图片后续可在这套共享源码中修改，两边重新编译即可。
 
-| 构建目标 | 串口模式 | 固件 |
-| --- | --- | --- |
-| `HomeGuard_LVGL` | 文本，串口助手 115200 8N1 | [HomeGuard_LVGL.hex](MDK-ARM/Objects/LVGL/HomeGuard_LVGL.hex) |
-| `HomeGuard_LVGL_Binary` | HomeGuard v1 二进制遥测 | [HomeGuard_LVGL_Binary.hex](MDK-ARM/Objects/LVGL/Binary/HomeGuard_LVGL_Binary.hex) |
+| 构建目标 | PA9 / USART1 | PC12 / UART5 | 固件输出 |
+| --- | --- | --- | --- |
+| `HomeGuard_LVGL` | 115200 8N1 文本，含每秒的 `PERF` | v1 二进制 | `MDK-ARM/Objects/LVGL/HomeGuard_LVGL.hex` |
+| `HomeGuard_LVGL_Binary` | 115200 8N1 v1 二进制 | v1 二进制 | `MDK-ARM/Objects/LVGL/Binary/HomeGuard_LVGL_Binary.hex` |
+
+Keil 的二进制目标通过 `HOMEGUARD_BINARY_TELEMETRY` 选择 PA9 输出格式。两个裸机 LVGL 目标均定义 `HOMEGUARD_ESP32_GATEWAY`。 [ESP32 串口接线](../../../esp32/README.md#接线)
 
 - 屏幕为 240×320 RGB565。LTDC 从 `0xD0000000` 扫描显示。LVGL 用 32 行片上绘制缓冲，每次更新逐行复制到 SDRAM。192 KiB LVGL 堆位于 `0xD0100000`，在 LCD BSP 初始化 SDRAM 后启用。两个 LVGL 目标的 4 KiB 主栈由 `MDK-ARM/startup_homeguard_lvgl.s` 分配。
 - STMPE811 沿用原有触摸横坐标修正，默认参考读数为 79、160。按 **B1** 后依次点左右十字并抬起。两点实际读数用于计算修正，距离过近时要求重新采样。
@@ -67,8 +69,9 @@ PIR 和 RFID 的单测代码位于 `ModuleTests/`。使用独立的 [Keil 模块
 | MPU6050 | PA8 SCL、PC9 SDA | 与板载触摸共用 I²C3，器件地址为 `0x68` |
 | 调试串口 | PA9 TX、PA10 预留 | USART1 以 115200 8N1 输出日志 |
 | 指示灯和按键 | PG14 红灯、PG13 绿灯、PA0 B1 | 使用板载资源 |
-| HC-SR501 | PD7 OUT（P1-35） | 输入高电平表示模块检测到运动，预热由应用处理 |
+| HC-SR501 | PD7 OUT（P1-35） | 历史独立单测。输入高电平表示检测到运动 |
 | 蜂鸣器 | PB7（P1-24） | 破门告警驱动 PB7。当前按高电平有效的有源蜂鸣器模块配置，可在 `App/security.c` 调整有效电平 |
 | RFID（RC522 SPI 模块） | PE2 SCK（P1-15）、PE5 MISO（P1-14）、PE6 MOSI（P1-11）、PE4 SDA/CS（P1-13）、PE3 RST（P1-16）、PF6 IRQ（P2-3，预留）、3 V（P2-1）、GND（P2-63） | SPI4 模式 0，片选和复位低有效。当前单测轮询版本寄存器，IRQ 可悬空 |
+| ESP32-S3 网关 | PC12 TX（P1-43）、PD2 RX（P1-40，预留） | 两个裸机 LVGL 目标通过 UART5 上送 v1 二进制。接 ESP32 的 GPIO18 RX 并共地 |
 
 LCD、SDRAM 和 SWD 使用板载引脚。蜂鸣器按模块标称供电，控制输入接 PB7 并与开发板共地。RFID 启用前需确认模块型号、供电和接口。

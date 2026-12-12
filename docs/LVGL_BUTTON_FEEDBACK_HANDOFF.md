@@ -2,6 +2,8 @@
 
 实施对象是 STM32F429I-Discovery 的 **240×320** 板载 LVGL 界面。Windows SDL2 模拟器复用同一份界面源码。按键有两层反馈。有效触摸发生时立即提亮，操作提交后由实际页面或业务状态给出结果。
 
+导航、Test Auth、Clear 与 Confirm Closed & Zero 的按键反馈已接入共享 UI，Windows 自动验证可复跑。板上触摸延迟与性能指标仍需实测。暖色原型独立使用首页顶部的性能面板按钮。 [复验记录](HANDOFF.md#当前功能与验证记录) · [暖色原型说明](../simulator/Simulator/README.md#局部刷新与性能监测)
+
 ## 第一阶段范围
 
 | 按键 | 按下时 | 操作生效后的反馈 |
@@ -10,7 +12,7 @@
 | `Test Auth` | 可用时立即提亮 | 授权成功后显示现有的 `Auth 4s` 倒计时，随后按 MCU 状态递减 |
 | `Clear` | 可消警时立即提亮 | MCU 确认消警后，告警卡片退出破门告警样式，按键恢复禁用样式 |
 
-第二阶段将同样的反馈应用到传感器页的 **Confirm Closed & Zero**。只有固件开始校准后，按钮才显示 `Calibrating (n%)`。门角和关门状态由固件更新。
+传感器页的 **Confirm Closed & Zero** 也使用同样的反馈。固件开始校准后，按钮显示 `Calibrating (n%)`。门角和关门状态由固件更新。
 
 ## 动效参数和事件规则
 
@@ -20,29 +22,30 @@
 - **提交操作**。业务动作沿用 `LV_EVENT_CLICKED`。有效长按松手只提交一次。快速连续点击时，每次有效手势各提交一次。若按键在手势期间变为禁用或隐藏，取消当次反馈，并在提交前按最新状态检查可用性。
 - **禁用状态**。灰色按键保持禁用外观。触摸不可用时沿用现有 `Touch unavailable` 界面。授权、消警和归零的可用性由现有条件决定。
 
-## 代码入口与实现建议
+## 代码入口
 
 | 位置 | 用途 |
 | --- | --- |
-| [`PcSimulator/homeguard_ui.c`](../stm32/Projects/HomeGuard_F429/PcSimulator/homeguard_ui.c) | 优先在此实现。关键入口为 `on_nav_event()`、`on_test_auth_clicked()`、`on_clear_alarm_clicked()`、`on_imu_zero_clicked()`。样式由 `sync_nav_pressed_style()`、`refresh_security_actions()`、`refresh_imu_zero()` 管理 |
+| [`PcSimulator/homeguard_ui.c`](../stm32/Projects/HomeGuard_F429/PcSimulator/homeguard_ui.c) | 通过 `feedback_init()` 注册共享按键反馈。操作入口为 `on_nav_event()`、`on_test_auth_event()`、`on_clear_alarm_event()`、`on_imu_zero_event()` |
 | [`PcSimulator/homeguard_ui.h`](../stm32/Projects/HomeGuard_F429/PcSimulator/homeguard_ui.h) | 共享界面的状态和动作接口。继续使用 `HomeGuardUi_TakeAction()` 传递 `HG_ACTION_*` |
 | [`UI/Lvgl/screen_lvgl.c`](../stm32/Projects/HomeGuard_F429/UI/Lvgl/screen_lvgl.c) | STM32 触摸输入、故障取消和 UI 动作转交。对照 `PollTouch()` 与 `Screen_Update()` 验收 |
 | [`App/security.c`](../stm32/Projects/HomeGuard_F429/App/security.c) | 授权与消警的权威状态。授权有效期当前为 4 秒。消警成功后，近距离告警仍按实际测距显示 |
 
-实现时使用 LVGL 9.2 的 `LV_STATE_PRESSED`、样式过渡或 `lv_anim`。让正常松手拥有缓出，同时保留取消事件的即时复位。若用样式过渡，描述符和属性列表应在动画使用期间有效。每个按钮同时最多保有一个反馈动画。校准覆盖层、导航切页和状态刷新都走现有入口，动画只作用于按钮自身的背景与描边。共享 UI 源码需兼容 Windows C11 和 Keil ARM Compiler 5 的 C99 配置。
+共享界面中 `HOMEGUARD_BUTTON_FEEDBACK_ANIM` 默认为 1，按键正常松手后约 120 ms 缓出。Windows 版可通过同名 CMake 选项控制。共享 UI 源码需兼容 Windows C11 和 Keil ARM Compiler 5 的 C99 配置。
 
 ## 验收步骤
 
 **Windows SDL2 快速验收**
 
-在 HomeGuard 工程根目录运行以下命令。
+按 [Windows SDL2 构建说明](../stm32/Projects/HomeGuard_F429/PcSimulator/README.md) 配置后，从仓库根目录运行下方命令。
 
 ```powershell
-cmake --build .\PcSimulator\build --config Release
-.\PcSimulator\build\Release\HomeGuard_LVGL_SDL2.exe
+Set-Location stm32/Projects/HomeGuard_F429/PcSimulator
+cmake --build build --config Release
+.\build\Release\HomeGuard_LVGL_SDL2.exe
 ```
 
-如需首次配置模拟器，见 [Windows SDL2 构建说明](../stm32/Projects/HomeGuard_F429/PcSimulator/README.md)。
+自动检查和按键动效 A/B 测量使用 `--bench-feedback`，命令见 [模拟器自动验证](../stm32/Projects/HomeGuard_F429/PcSimulator/README.md#自动验证)。
 
 | 场景 | 操作和预期 |
 | --- | --- |
@@ -56,13 +59,13 @@ cmake --build .\PcSimulator\build --config Release
 
 1. 在 Keil 编译 `HomeGuard_LVGL` 和 `HomeGuard_LVGL_Binary`。用屏幕重复点按、长按、滑出取消和告警消除。
 2. 用可控的触摸读失败注入验证 I²C 超时取消。已按下时发生超时应恢复样式、没有点击，随后确认真实松手，再测试下一次有效按压。
-3. 按下节流程将按键动效和性能监测一起跑，分别验证当前界面和新增动效的表现。
+3. 按下节流程结合按键动效和性能监测，比较启用与关闭缓出的表现。
 
 ## 性能监测与动效联合验收
 
 ### 调试配置
 
-建议使用默认关闭的编译开关 `HOMEGUARD_PERF_MONITOR`。在 Keil 的 LVGL 文本调试目标里设为 `1`，由 [板载 LVGL 配置](../stm32/Projects/HomeGuard_F429/UI/Lvgl/lv_conf.h) 同时启用 `LV_USE_SYSMON`、`LV_USE_PERF_MONITOR` 和 `LV_USE_OBSERVER`。需要观察堆池时再启用 `LV_USE_MEM_MONITOR`。Windows 可在 [模拟器 LVGL 配置](../stm32/Projects/HomeGuard_F429/PcSimulator/lv_conf.h) 开启同一组监测。 [当前 LVGL 版本的 SysMon 实现](https://github.com/lvgl/lvgl/blob/933b235/src/others/sysmon/lv_sysmon.c#L238-L331)
+Keil 的 `HomeGuard_LVGL` 文本版和 FreeRTOS 实验版已定义 `HOMEGUARD_PERF_MONITOR=1`，每秒通过 PA9 输出一行 `PERF`。二进制版默认关闭。板上 SysMon 屏显和独立内存角标默认关闭。Windows 板载模拟器的 CMake 默认启用性能和堆监测。 [板载 LVGL 配置](../stm32/Projects/HomeGuard_F429/UI/Lvgl/lv_conf.h) · [模拟器 CMake 选项](../stm32/Projects/HomeGuard_F429/PcSimulator/CMakeLists.txt)
 
 SysMon 角标用于快速看趋势，可显示 LVGL 刷新速率、平均渲染时间和平均像素提交时间。默认的 `CPU%` 由 `lv_timer_handler()` 的忙碌时间估算。触摸 I²C、IMU 和串口耗时需要单独统计。堆监控记录 LVGL 堆池的当前用量、峰值和碎片率。
 
@@ -84,6 +87,6 @@ STM32 端可用毫秒节拍统计采样间隔，用 DWT 周期计数细分渲染
 2. 两轮都覆盖待机、连续数据更新时点按、快速连点、滑出取消和连续切页。建议每种按键至少做 **30 次**有效点击，记录样本数、延迟中位数、P95 和最大值。按键提亮与切页分开记录。
 3. 对照两轮的像素提交量、绘制峰值和 IMU 最大采样间隔。特别记录新增动效是否引入大范围重绘，或在正常操作时导致超 **100 ms** 的间隔和门角参考失效。Windows 用于验证视觉、交互和刷新面积。板上耗时、IMU 间隔和实际堆水位由 STM32 运行结果给出。
 
-## 交付
+## 记录实机结果
 
-提交共享 LVGL 源码、监测开关配置和一段验证记录。记录三种按键的结果、取消手势的验证方法、Windows 和 Keil 构建结果，以及动效关闭和开启两组测量值。可附短录屏展示按住、松手和滑出取消。实板未完成的项目记录为待验证。
+记录导航、授权、消警和归零的点按结果，注明取消手势的测试方法，附上动效开启和关闭时两组性能数据。记录固件目标与提交编号，实板未完成的项目标为待验证。

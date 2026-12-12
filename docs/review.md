@@ -2,9 +2,11 @@
 
 日期 2026-12-08。
 
+此页保留当时的审查和复测记录。后续构建、实板进度与待办见 [当前项目交接](HANDOFF.md)。
+
 ## 范围与方法
 
-沿正常入口追踪 STM32 的启动、采样、门禁告警、LVGL 和 FreeRTOS 调度，复查 ESP32‑S3 收包、STM32 UART5 Bootloader 与 A/B 回退，并检查上位机的二进制解码、SSE、Web Serial、页面状态和 SDL2 验证工程。第三方 LVGL、FreeRTOS、ESP‑IDF 与 ST 外设库按调用边界核对。工作区没有可用的 Git 历史，本次证据来自当前源码、编译产物与复测。
+沿正常入口追踪 STM32 的启动、采样、门禁告警、LVGL 和 FreeRTOS 调度，复查 ESP32‑S3 收包、STM32 UART5 Bootloader 与 A/B 回退，并检查上位机的二进制解码、SSE、Web Serial、页面状态和 SDL2 验证工程。第三方 LVGL、FreeRTOS、ESP‑IDF 与 ST 外设库按调用边界核对。审查发生于迁移前，依据当时的源码、编译产物和复测。
 
 使用两份 GitHub 清单核对失败路径、调用影响和回归证据。时钟和寄存器行为用 ST 手册对照。 [Trail of Bits differential-review](https://github.com/trailofbits/skills/blob/main/plugins/differential-review/skills/differential-review/SKILL.md) · [embedded-review](https://github.com/ylongw/embedded-review/blob/main/SKILL.md) · [外设接口清单](https://github.com/ylongw/embedded-review/blob/main/references/hardware-interface.md) · [中断并发清单](https://github.com/ylongw/embedded-review/blob/main/references/interrupt-safety.md) · [STM32F429 RM0090 时钟章节](https://www.st.com/resource/en/reference_manual/rm0090-stm32f405415-stm32f407415-stm32f417-stm32f427437-and-stm32f429439-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=157)
 
@@ -23,13 +25,13 @@
 
 - ARM Compiler 5 重新构建标准 LCD 文本版、标准 LCD 二进制版、LVGL 文本版、LVGL 二进制版、FreeRTOS 实验版、OTA Bootloader 与 A/B 镜像。ESP-IDF 6.1 使用测试配置构建 ESP32‑S3 网关。
 - 后端 `npm test` 8 项。上位机 `node --test tests/host_ui.test.mjs` 3 项。Windows SDL2 界面验证 52 项。另运行 IMU 校准、OTA 启动选择、固件包认证和组合 HEX 布局的主机回归。
-- Windows 当前没有识别到 ST‑LINK。测试没有进行烧录、真实 I²C 故障注入或板上 OTA。
+- 审查期间 Windows 未识别到 ST‑LINK，烧录、真实 I²C 故障注入和板上 OTA 当时均未验证。
 
-## 上板检查顺序
+## 当时记录的上板检查
 
 1. 对照串口启动事件、时钟状态、FreeRTOS 绿灯和触摸启动。用工程专用的故障注入构建验证时钟异常的串口提示。
 2. 同时运行触摸、MPU6050 和测距，再模拟 IMU 掉线与恢复。记录 I²C 超时及恢复、IMU 采样间隔、触摸延迟和 RTOS 栈余量。
-3. 确认真实 RFID UID 与 4 秒授权联动、ESP32 日常遥测和 Wi‑Fi 图标。当前 RFID 实卡和日常网关联动仍是待接入功能。Windows 暖光玄关动画是视觉验证工程。
+3. 当时计划核对真实 RFID UID 与 4 秒授权联动、ESP32 日常遥测和 Wi-Fi 图标。现行联调顺序见 [项目交接](HANDOFF.md#建议实机验收顺序)。
 
 **OTA 历史记录**　升级实验已归档，相关审查结果和上板验收方法保留在归档说明中。 [OTA 实验归档](../experiments/ota/README.md)
 

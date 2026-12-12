@@ -1,13 +1,12 @@
 # HomeGuard RC522 ↔ Android NFC HCE 对接交接文档
 
-本文档定义 **STM32F429（MFRC522 SPI4）** 与 **HomeGuard Android App（`HomeGuardHceService`）** 之间的近场门禁卡通信契约，确保 STM32 固件一次到位同时兼容 **实体 MIFARE 白卡** 与 **Android 免 Root 虚拟门禁卡**。
+本文档定义 STM32F429（MFRC522 SPI4）与 Android App（`HomeGuardHceService`）的门禁通信协议。Android APDU 已实现，主机单测已覆盖。STM32 目前可构建的 RC522 单测只读取 `VersionReg`。实体卡选卡、手机 ISO-DEP/APDU、白名单与 4 秒开门授权联动为待实施方案。 [RC522 单测](../stm32/Projects/HomeGuard_F429/ModuleTests/README.md#任务三-rfid) · [Android APDU 实现](../app/mobile/src/main/java/com/homeguard/app/nfc/ApduProtocol.kt)
 
 ---
 
 ## 1. 为什么不能只读手机 UID
 
-未 Root 的 Android 手机在 ISO 14443-3 阶段返回的是**随机 UID**（通常以 `0x08` 开头，每次贴卡都会变化）。  
-因此 HomeGuard 手机端使用标准 **Android HCE（ISO/IEC 14443-4 / ISO-DEP）**，在一次 `SELECT AID` 往返里直接返回固定的 4 字节虚拟卡号 `VirtualUID`。
+Android HCE 手机在 ISO 14443-3 选卡时提供的 UID 可能变化。HomeGuard 通过 **Android HCE（ISO/IEC 14443-4 / ISO-DEP）** 在 `SELECT AID` 的 APDU 响应里返回配置好的 4 字节虚拟卡号 `VirtualUID`。
 
 ---
 
@@ -27,7 +26,7 @@
 00 A4 04 00 07 F0 48 47 44 4F 4F 52 00
 ```
 
-> 备选二次读取指令（可选）：若读卡器先 `SELECT` 后再单独读卡，也可发送 `80 CA 00 00 00`，手机会返回相同载荷。建议优先使用单次 `SELECT AID` 一步取回，速度最快、最不易超时。
+单次 `SELECT AID` 即可取得载荷。备选 `GET_CARD` 指令为 `80 CA 00 00 00`，App 也接受省略末尾 `Le` 的 4 字节形式，并返回相同载荷。
 
 ### 2.2 手机端返回（8 字节）
 
@@ -44,6 +43,8 @@
 01 01 A1 B2 C3 01 90 00
 ```
 
+错误响应只有两个状态字节。App 使用 `67 00` 表示指令太短或 SELECT 长度不匹配，`6A 82` 表示 AID 不匹配，`6D 00` 表示不支持的指令，`69 85` 表示无活动卡或活动卡的 UID 长度无效。
+
 **App 内置 3 张默认演示卡（建议 STM32 白名单直接预置前两张）**：
 
 | 卡片名称 | 虚拟 UID（4B） | 建议权限 |
@@ -54,16 +55,14 @@
 
 ---
 
-## 3. STM32 MFRC522 双兼容读卡流程
+## 3. STM32 MFRC522 待实现的读卡流程
 
-现有 SPI4 底层已封装在 `stm32/Projects/HomeGuard_F429/BSP/rfid_spi.c`。新增 MFRC522 协议驱动时，按以下 4 步即可同时兼容实体卡和手机 App：
+现有 SPI4 底层见 [rfid_spi.c](../stm32/Projects/HomeGuard_F429/BSP/rfid_spi.c)。以下流程描述演示用单级选卡与手机 APDU，实体卡若返回级联标志还需完成后续级联选卡。
 
 1. **ISO 14443-3 选卡**：完成 `REQA (0x26)` → `Anticollision CL1 (0x93 0x20)` → `Select CL1 (0x93 0x70)`，得到 4 字节物理 `UID` 和 1 字节 `SAK`。
 2. **判断是否为手机 HCE / ISO-DEP 卡片**：检查 `SAK & 0x20`：
-   * **`(SAK & 0x20) == 0`（实体 MIFARE 白卡 / 钥匙扣）**：  
-     直接使用物理 4 字节 `UID` 进入白名单比对。
-   * **`(SAK & 0x20) != 0`（支持 ISO 14443-4，如 Android 手机 HCE）**：  
-     继续执行第 3、4 步。
+   * **`(SAK & 0x20) == 0`**。演示用实体 MIFARE 白卡或钥匙扣可按读到的物理 UID 比对白名单。
+   * **`(SAK & 0x20) != 0`**。卡片支持 ISO 14443-4，Android HCE 走下一步的 ISO-DEP 激活和 APDU。
 3. **激活 ISO-DEP（`RATS`）**：
    * 发送 2 字节 `E0 50`（FSD=64 字节，CID=0）+ MFRC522 硬件 `CRC_A`（`0xBC 0xA5`）。
    * 收到有效的 `ATS` 响应（首字节为长度 `TL`）即激活成功。
@@ -74,7 +73,7 @@
    * 收到 I-Block 响应：`[PCB]` + `[01 CardType UID0 UID1 UID2 UID3 90 00]`（总计 9 字节，不含 CRC）。
    * 校验 `resp[1] == 0x01` 且末尾两字节为 `0x90 0x00`，提取 `resp[3..6]` 作为 4 字节 `UID`。
 5. **接入现有安防状态机**：
-   * 命中白名单后调用 `stm32/Projects/HomeGuard_F429/App/security.h` 中的 `Security_GrantDoorAuthorization(now)`（已有 4 秒合法开门窗口）。
+   * 命中白名单后，与 [安防状态机](../stm32/Projects/HomeGuard_F429/App/security.c) 对接。现有 `Security_GrantDoorAuthorization(now)` 在门关闭且无锁存破门告警时提供 4 秒开门窗口。有效卡清警还需要单独接入并实测。
    * 建议刷卡成功/失败后做 1–1.5 秒同卡防抖，避免手机停在天线前重复触发。
 
 ---
@@ -83,4 +82,4 @@
 
 * **拉高接收增益**：初始化时将 `RFCfgReg (0x26)` 设为 `0x70`（48 dB 最大接收增益），明显改善手机 NFC 线圈的感应距离。
 * **放宽通信超时**：手机 HCE 首次唤醒比实体卡慢（通常 15–60 ms），将 MFRC522 定时器超时设为 **60–100 ms**，不要用读白卡的 15 ms 短超时。
-* **联调利器**：打开手机 App 的 **「联调」→「NFC APDU 原始字节监视器」**，手机贴近 RC522 时会实时显示收到的 `RX` 与发出的 `TX` 十六进制字节，可直接确认 `RATS` 和 `I-Block` 是否成功打通。
+* **联调观测**。App 的 **联调 → NFC APDU 原始字节监视器**显示服务收到的 APDU 和发出的响应。读卡器的 `RATS` / `ATS`、I-Block 帧和超时信息从 STM32 侧记录。

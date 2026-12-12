@@ -1,12 +1,14 @@
 # HomeGuard 上位机通讯对接
 
-Vue 3、Vite 和 TypeScript 前端可以通过 Web Serial 直接接收固件，也可以订阅本机 Node.js 后端。同一个 TypeScript 解码器用于两种接法。请给实体板烧录 Keil 的 `HomeGuard_F429_Binary` 目标。串口助手、浏览器和后端应轮流打开同一 COM 口。
+从仓库根目录运行 `.\desktop\frontend\start_ui.bat` 打开 `http://localhost:5173`。这套静态页面可选本地沙盒、Web Serial 或本机 Node.js 后端 SSE。实体板通常烧录 `HomeGuard_LVGL_Binary`。串口助手、浏览器和后端应轮流打开同一 COM 口。
 
-[单片机串口协议](../../stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md) · [API 与类型定义](src/telemetry.ts)
+[单片机串口协议](../../stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md) · [完整接口交接](../../docs/BACKEND_HANDOFF.md) · [API 与类型定义](src/telemetry.ts)
 
 ## Chrome／Edge 直连
 
-把 `src/protocol.ts`、`src/telemetry.ts`、`src/web-serial.ts` 和 `src/index.ts` 复制到前端的 `src/telemetry/`。这四个文件可在浏览器运行。开发时通过 Vite 的 localhost 页面打开，并从「连接串口」按钮直接触发 `connectWebSerial()`。浏览器会弹出端口选择框。销毁组件或切换数据源时，取消订阅并调用 `disconnect()`。 [Chrome Web Serial 指南](https://developer.chrome.com/docs/capabilities/serial)
+仓库页面有 **浏览器直连**（Web Serial） 选项。按 **选择串口连接** 后，浏览器会弹出端口选择框。页面自身使用 JavaScript 实现 v1 解码。 [前端传输代码](../frontend/js/transport.js) · [Chrome Web Serial 指南](https://developer.chrome.com/docs/capabilities/serial)
+
+另有一个 TypeScript 适配器供独立前端集成。以下示例假定已将 `src/protocol.ts`、`src/telemetry.ts`、`src/web-serial.ts` 和 `src/index.ts` 复制到目标项目的 `src/telemetry/`。从用户点击事件调用连接，切换数据源时清理订阅并断开。
 
 ```ts
 import { connectWebSerial, hasWebSerial } from "./telemetry/index.js";
@@ -23,26 +25,26 @@ async function connectFromClick(onSnapshot: (value: TelemetrySnapshot) => void) 
 }
 ```
 
-把 `onSnapshot` 的数据赋给 Vue 的 `shallowRef<TelemetrySnapshot | null>` 即可。连接按钮在选择端口和连接期间应防止重复点击；端口选择取消或打开失败会以 Promise 拒绝返回。
+用 `onSnapshot` 更新前端状态。选口和连接期间限制重复点击，选择取消或打开失败时处理 Promise 拒绝。
 
 ## 本地后端
 
 在本目录使用 Node.js 20 或更新版。默认监听 `127.0.0.1:8787`。`COM8` 是示例，以 `--list` 结果为准。
 
 ```powershell
-npm ci
-npm run build
-npm start -- --list
-npm start -- --port COM8 --origin http://localhost:5173
+npm.cmd ci
+npm.cmd run build
+npm.cmd start -- --list
+npm.cmd start -- --port COM8 --origin http://localhost:5173
 ```
 
 前端没有开发板时，启动下列演示源。演示的二进制数据经过与实际串口相同的解码器。
 
 ```powershell
-npm start -- --demo --origin http://localhost:5173
+npm.cmd start -- --demo --origin http://localhost:5173
 ```
 
-若 Vite 页面使用 `http://127.0.0.1:5173`，将 `--origin` 改为该地址。可重复指定 `--origin` 允许多个来源。后端串口断开时会尝试重新打开同一个 COM 口。 [Node SerialPort 文档](https://serialport.io/docs/api-serialport/)
+如果自行托管的前端使用其他来源，将 `--origin` 设为页面的协议、主机和端口。可重复指定 `--origin`。后端串口断开后会尝试重新打开同一个 COM 口。 [Node SerialPort 文档](https://serialport.io/docs/api-serialport/)
 
 | 接口 | 返回 |
 | --- | --- |
@@ -75,8 +77,8 @@ function subscribeBackend(onSnapshot: (snapshot: TelemetrySnapshot) => void) {
 | `imuBias.biasMdps`、`touchCalibration` | 零偏和触摸校准读数 |
 | `events`、`diagnostics` | 最近 32 条设备事件，以及累计帧数、坏帧和丢弃字节数 |
 
-`range` 和 `imu` 各自带 `sequence`、`uptimeMs` 和 `receivedAt`。绘图时按每个样本自己的序号去重。SSE 是最新状态推送，慢客户端会收到当时最新的快照。前端按 60 FPS 绘制时可在收到的新角度之间插值。开机事件会清空上一次的传感器快照；如果后端在板子开机后才连上，部分启动状态可能保持 `null`，后续测距和 IMU 数据仍会更新。串口断开时快照保留最后一次读数，状态栏可用 `connection.connected` 标记离线。
+`range` 和 `imu` 各自带 `sequence`、`uptimeMs` 和 `receivedAt`。绘图时按每个样本自己的序号去重。SSE 是最新状态推送，慢客户端会收到当时最新的快照。收到开机事件时清空上一次的传感器快照。后端若在板子开机后才连上，部分启动状态可能保持 `null`，后续测距和 IMU 数据仍会更新。串口断开时立即清空实时读数和设备就绪状态，保留历史事件与诊断累计值。
 
 ## 自检
 
-运行 `npm test` 检查固件帧、拆包及 CRC 错误恢复、串口重连、Web Serial 适配器和 HTTP／SSE。
+在本目录运行 `npm.cmd test` 检查固件帧、CRC 错误恢复、模拟串口重连、Web Serial 适配器和 HTTP／SSE。在仓库根目录运行 `node --test tests/host_ui.test.mjs` 检查页面连接切换和断线处理。

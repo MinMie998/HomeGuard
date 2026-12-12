@@ -1,10 +1,10 @@
 # HomeGuard Windows LVGL SDL2 模拟器
 
-在 Windows x64 直接运行 [HomeGuard_LVGL_SDL2.exe](build/Release/HomeGuard_LVGL_SDL2.exe)（依赖同目录 `SDL2.dll`）。程序以 **240 × 320** LVGL v9.2 逻辑画布运行完整 HomeGuard 车载式板载界面（默认 `2×` 整数缩放 `480 × 640` 显示，可按 `Z` 切换 `1×` / `2×`），使用鼠标模拟单指触摸点按，并与 `App/security.c` 保持相同的安防状态机逻辑。
+这是复用 STM32 板载界面源码的 Windows x64 模拟器。逻辑画布为 **240 × 320**，默认以 `2×` 整数缩放显示，可按 `Z` 切到原始尺寸。用鼠标模拟单指点按，安防场景由 Windows 宿主模拟。暖色玄关界面有 [独立 SDL2 原型](../../../../simulator/Simulator/README.md)。
 
 ## 文件结构
 
-- `homeguard_ui.h` / `homeguard_ui.c`：纯 LVGL v9.2 C11 界面模块（无 SDL 依赖，便于后续直接移植到 STM32F429 工程），包含 Boot Splash 启动页、安防首页、传感器详情页、触摸九宫格页与两点触摸校准层。
+- `homeguard_ui.h` / `homeguard_ui.c` 是 STM32 固件和模拟器共用的 LVGL 9.2.3-dev 界面源码，包含启动页、安防首页、传感器详情、触摸九宫格和两点校准。
 - `homeguard_assets.h` / `homeguard_assets.c`：由 `tools/gen_lvgl_assets.py` 从 `simulator/assets/` 生成的原生 LVGL `RGB565` / `RGB565A8` / `A8` 位图资源数组。
 - `windows_widgets.c`：SDL2 桌面宿主入口、安防仿真状态机与键盘情景热键；支持 `--dump-screenshots <dir>` 导出各页面 BMP 截图。
 
@@ -39,6 +39,21 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 .\build\Release\HomeGuard_LVGL_SDL2.exe
 ```
+
+## 自动验证
+
+构建后在同一目录运行：
+
+```powershell
+Push-Location build/Release
+Start-Process .\HomeGuard_LVGL_SDL2.exe -ArgumentList '--bench-feedback', 'feedback.txt' -WindowStyle Hidden -Wait
+Get-Content feedback.txt
+Pop-Location
+```
+
+报告包含导航、授权、消警、触摸取消和归零的自动检查，以及动效开启和关闭两组时间与像素统计。使用默认 CMake 配置可得到完整统计。新检出需先构建，exe 和 SDL2.dll 均生成在 `build/Release/`。
+
+## 位图资源
 
 如需从 PNG 重新生成位图 C 数组：
 
