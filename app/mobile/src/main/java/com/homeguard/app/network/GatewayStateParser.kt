@@ -110,7 +110,26 @@ object GatewayStateParser {
             imuBiasMdps = imuBiasMdps,
             touchCalibration = touchCalibration,
             lastEvent = lastEvent,
-            diagnostics = diagnostics
+            diagnostics = diagnostics,
+            security = root.obj("security")?.let {
+                SecurityInfo(
+                    it.str("doorState")?.takeIf { v -> v in listOf("unknown", "closed", "authorized", "forced") } ?: return@let null,
+                    it.bool("nearAlarm") ?: return@let null,
+                    it.bool("doorAlarm") ?: return@let null,
+                    it.bool("buzzerActive") ?: return@let null,
+                    it.bool("needsReference") ?: return@let null,
+                    it.bool("rfidOnline") ?: return@let null,
+                    it.int("authorizationSeconds")?.takeIf { v -> v in 0..4 } ?: return@let null
+                )
+            },
+            lastCard = root.obj("lastCard")?.let {
+                CardInfo(
+                    it.str("source")?.takeIf { v -> v == "physical" || v == "hce" } ?: return@let null,
+                    it.bool("allowed") ?: return@let null,
+                    it.int("sequence") ?: return@let null,
+                    it.long("uptimeMs") ?: return@let null
+                )
+            }
         )
     }
 

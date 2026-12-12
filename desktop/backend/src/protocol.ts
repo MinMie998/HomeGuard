@@ -13,6 +13,8 @@ export const Message = {
   Imu: 0x03,
   ImuBias: 0x04,
   TouchCalibration: 0x05,
+  Security: 6,
+  Card: 7,
 } as const;
 
 export const DeviceEvent = {
@@ -49,6 +51,8 @@ const PAYLOAD_SIZES: Readonly<Record<number, number>> = {
   [Message.Imu]: 26,
   [Message.ImuBias]: 12,
   [Message.TouchCalibration]: 5,
+  [Message.Security]: 3,
+  [Message.Card]: 2,
 };
 
 export interface Axis3 {
@@ -77,7 +81,24 @@ export interface TouchCalibration {
   rightX: number;
 }
 
+export interface SecurityReading {
+  doorState: "unknown" | "closed" | "authorized" | "forced";
+  nearAlarm: boolean;
+  doorAlarm: boolean;
+  buzzerActive: boolean;
+  needsReference: boolean;
+  rfidOnline: boolean;
+  authorizationSeconds: number;
+}
+
+export interface CardReading {
+  source: "physical" | "hce";
+  allowed: boolean;
+}
+
 type Payload =
+  | { kind: "security"; reading: SecurityReading }
+  | { kind: "card"; reading: CardReading }
   | { kind: "event"; code: number; name: string }
   | { kind: "range"; reading: RangeReading }
   | { kind: "imu"; reading: ImuReading }
@@ -151,6 +172,21 @@ function decodePayload(type: number, data: DataView): Payload | null {
           x: data.getInt32(0, true), y: data.getInt32(4, true), z: data.getInt32(8, true),
         },
       };
+    case Message.Security: {
+      const door = data.getUint8(0), flags = data.getUint8(1), seconds = data.getUint8(2);
+      const doorState = (["unknown", "closed", "authorized", "forced"] as const)[door];
+      if (!doorState || flags > 31 || seconds > 4) return null;
+      return { kind: "security", reading: {
+        doorState, nearAlarm: !!(flags & 1), doorAlarm: !!(flags & 2),
+        buzzerActive: !!(flags & 4), needsReference: !!(flags & 8),
+        rfidOnline: !!(flags & 16), authorizationSeconds: seconds
+      } };
+    }
+    case Message.Card: {
+      const source = data.getUint8(0), result = data.getUint8(1);
+      if ((source !== 1 && source !== 2) || result > 1) return null;
+      return { kind: "card", reading: { source: source === 1 ? "physical" : "hce", allowed: !!result } };
+    }
     case Message.TouchCalibration: {
       const source = (["default", "measured"] as const)[data.getUint8(0)];
       if (source === undefined) return null;

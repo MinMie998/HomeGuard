@@ -10,6 +10,18 @@ import org.junit.Test
 
 class GatewayStateParserTest {
     @Test
+    fun readsSecurityAndCard() {
+        val snap = GatewayStateParser.parse("""{"imuStatus":"needs_reference",
+            "security":{"doorState":"forced","nearAlarm":false,"doorAlarm":true,
+            "buzzerActive":true,"needsReference":true,"rfidOnline":true,"authorizationSeconds":0},
+            "lastCard":{"source":"hce","allowed":false,"sequence":65535,"uptimeMs":4294967295}}""")
+        assertEquals("forced", snap.security?.doorState)
+        assertEquals(false, snap.lastCard?.allowed)
+        assertEquals(4294967295L, snap.lastCard?.uptimeMs)
+        assertNull(GatewayStateParser.parse("{}").security)
+    }
+
+    @Test
     fun parsesFullOnlineSnapshot() {
         val json = """
             {

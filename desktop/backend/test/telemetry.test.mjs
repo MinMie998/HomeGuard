@@ -222,3 +222,21 @@ test("演示数据通过同一解码器进入 HTTP 快照和 SSE", async () => {
     server.closeAllConnections();
   }
 });
+
+test("RTOS 安防与刷卡分片、非法枚举、状态过期及重启", () => {
+  const store = new TelemetryStore("serial");
+  store.setConnection(true);
+  const bytes = Buffer.from("a55a01031a01000a00000000000000000000000000000000000000000000000000000000000d35a55a010603020014000000031e00418ea55a01070203001e0000000200ebe2a55a010603040028000000040000c37a", "hex");
+  store.push(bytes.subarray(0, 48));
+  store.push(bytes.subarray(48));
+  const snap = store.snapshot || store.data;
+  assert.equal(snap.device.imuStatus, "needs_reference");
+  assert.equal(snap.security.doorState, "forced");
+  assert.equal(snap.lastCard.source, "hce");
+  assert.equal(snap.lastCard.allowed, false);
+  assert.equal(snap.diagnostics.badFrames, 1);
+  store.push(Buffer.from("a55a0102030500f005000001000095ba", "hex"));
+  assert.equal((store.snapshot || store.data).security, null);
+  store.push(Buffer.from("a55a01010100000000000001ad32", "hex"));
+  assert.equal((store.snapshot || store.data).lastCard, null);
+});

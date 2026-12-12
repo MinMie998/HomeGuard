@@ -14,7 +14,8 @@
     Range: 0x02,
     Imu: 0x03,
     ImuBias: 0x04,
-    TouchCalibration: 0x05
+    TouchCalibration: 0x05,
+    Security: 6, Card: 7
   };
 
   var DeviceEvent = {
@@ -50,7 +51,7 @@
     2: 3,
     3: 26,
     4: 12,
-    5: 5
+    5: 5, 6: 3, 7: 2
   };
 
   var RANGE_STATUSES = ["valid", "no_echo", "out_of_range"];
@@ -134,6 +135,21 @@
       };
     }
 
+    if (type === Message.Security) {
+      const door = data.getUint8(0), flags = data.getUint8(1), seconds = data.getUint8(2);
+      const doorState = (["unknown", "closed", "authorized", "forced"])[door];
+      if (!doorState || flags > 31 || seconds > 4) return null;
+      return { kind: "security", reading: {
+        doorState, nearAlarm: !!(flags & 1), doorAlarm: !!(flags & 2),
+        buzzerActive: !!(flags & 4), needsReference: !!(flags & 8),
+        rfidOnline: !!(flags & 16), authorizationSeconds: seconds
+      } };
+    }
+    if (type === Message.Card) {
+      const source = data.getUint8(0), result = data.getUint8(1);
+      if ((source !== 1 && source !== 2) || result > 1) return null;
+      return { kind: "card", reading: { source: source === 1 ? "physical" : "hce", allowed: !!result } };
+    }
     if (type === Message.TouchCalibration) {
       var source = TOUCH_SOURCES[data.getUint8(0)];
       if (source === undefined) return null;
@@ -259,6 +275,7 @@
       range: null,
       imu: null,
       imuBias: null,
+      security: null, lastCard: null,
       touchCalibration: null,
       events: [],
       diagnostics: {
@@ -295,6 +312,7 @@
       range: null,
       imu: null,
       imuBias: null,
+      security: null, lastCard: null,
       touchCalibration: null
     });
   };
@@ -392,10 +410,23 @@
         this.data = Object.assign({}, this.data, {
           touchCalibration: Object.assign({}, frame.calibration, stamp)
         });
+      } else if (frame.kind === "security") {
+        this.data = { ...this.data, security: { ...frame.reading, ...stamp } };
+      } else if (frame.kind === "card") {
+        this.data = { ...this.data, lastCard: { ...frame.reading, ...stamp } };
       } else if (frame.kind === "unknown") {
         unknown += 1;
       }
 
+      const security = this.data.security;
+      if (security && ((frame.uptimeMs - security.uptimeMs) >>> 0) >= 1500) {
+        this.data = { ...this.data, security: null };
+      }
+      const status = this.data.device.imuStatus;
+      if (status === "calibrating" || status === "needs_reference") {
+        this.data = { ...this.data, device: { ...this.data.device,
+          imuStatus: this.data.security?.needsReference ? "needs_reference" : "calibrating" } };
+      }
       this.data = Object.assign({}, this.data, { lastFrame: stamp });
     }
 

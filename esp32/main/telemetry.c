@@ -13,7 +13,9 @@ enum {
     MESSAGE_RANGE = 2,
     MESSAGE_IMU = 3,
     MESSAGE_BIAS = 4,
-    MESSAGE_TOUCH = 5
+    MESSAGE_TOUCH = 5,
+    MESSAGE_SECURITY = 6,
+    MESSAGE_CARD = 7
 };
 
 static uint16_t read_u16(const uint8_t *data)
@@ -61,6 +63,8 @@ static void clear_readings(HgSnapshot *state)
     state->imu.present = false;
     state->bias.present = false;
     state->touch.present = false;
+    state->security.present = false;
+    state->card.present = false;
     state->imu_status = HG_IMU_UNKNOWN;
 }
 
@@ -86,8 +90,8 @@ static void apply_event(HgSnapshot *state, HgStamp stamp, uint8_t code)
 
 static bool valid_payload(uint8_t type, const uint8_t *data, size_t length)
 {
-    static const uint8_t sizes[] = {0, 1, 3, 26, 12, 5};
-    if (type < MESSAGE_EVENT || type > MESSAGE_TOUCH) {
+    static const uint8_t sizes[] = {0, 1, 3, 26, 12, 5, 3, 2};
+    if (type < MESSAGE_EVENT || type > MESSAGE_CARD) {
         return true;
     }
     if (length != sizes[type]) {
@@ -96,6 +100,8 @@ static bool valid_payload(uint8_t type, const uint8_t *data, size_t length)
     switch (type) {
     case MESSAGE_RANGE: return data[0] <= 2;
     case MESSAGE_IMU:   return (data[0] == 0 || data[0] == 1 || data[0] == 3) && data[1] <= 100;
+    case MESSAGE_SECURITY: return data[0] <= 3 && data[1] <= 31 && data[2] <= 4;
+    case MESSAGE_CARD: return (data[0] == 1 || data[0] == 2) && data[1] <= 1;
     case MESSAGE_TOUCH: return data[0] <= 1;
     default:            return true;
     }
@@ -131,6 +137,17 @@ static void apply_frame(HgSnapshot *state, const uint8_t *frame, uint32_t now_ms
     ++state->frames;
 
     switch (type) {
+    case MESSAGE_SECURITY:
+        state->security = stamp;
+        state->door = data[0];
+        state->security_flags = data[1];
+        state->authorization_seconds = data[2];
+        break;
+    case MESSAGE_CARD:
+        state->card = stamp;
+        state->card_source = data[0];
+        state->card_allowed = data[1] != 0;
+        break;
     case MESSAGE_EVENT:
         apply_event(state, stamp, data[0]);
         break;
@@ -233,6 +250,11 @@ void hg_telemetry_snapshot(const HgTelemetry *receiver, HgSnapshot *out, uint32_
         out->last_frame.present = false;
         clear_readings(out);
         return;
+    }
+    out->security.present = fresh(out->security, now_ms);
+    if (out->security.present && (out->security_flags & 8U) &&
+        out->imu_status == HG_IMU_CALIBRATING) {
+        out->imu_status = HG_IMU_NEEDS_REFERENCE;
     }
     out->range.present = fresh(out->range, now_ms);
     if (out->imu.present && !fresh(out->imu, now_ms)) {

@@ -288,7 +288,7 @@ function render(data) {
     return true;
   }
   if (data.phase === 'failed') {
-    message(errors[data.error] || '连接失败，请重试。', true);
+    message((errors[data.error] || '连接失败，请重试。') + (data.ip ? ' 已恢复原网络 ' + data.ip : ''), true);
     busy(false);
     return true;
   }

@@ -70,8 +70,18 @@ data class GatewaySnapshot(
     val imuBiasMdps: List<Int>?,
     val touchCalibration: TouchCalibrationInfo?,
     val lastEvent: LastEventInfo?,
-    val diagnostics: DiagnosticsInfo
+    val diagnostics: DiagnosticsInfo,
+    val security: SecurityInfo? = null,
+    val lastCard: CardInfo? = null
 )
+
+data class SecurityInfo(
+    val doorState: String, val nearAlarm: Boolean, val doorAlarm: Boolean,
+    val buzzerActive: Boolean, val needsReference: Boolean, val rfidOnline: Boolean,
+    val authorizationSeconds: Int
+)
+
+data class CardInfo(val source: String, val allowed: Boolean, val sequence: Int, val uptimeMs: Long)
 
 fun eventCodeLabel(code: Int): String = when (code) {
     1 -> "固件启动 (boot)"

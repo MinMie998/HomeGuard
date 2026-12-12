@@ -56,7 +56,7 @@ static void write_range(JsonWriter *writer, const HgSnapshot *state)
 
 static void write_imu(JsonWriter *writer, const HgSnapshot *state)
 {
-    static const char *const names[] = {"unknown", "calibrating", "ready", "unavailable"};
+    static const char *const names[] = {"unknown", "calibrating", "ready", "unavailable", "needs_reference"};
     json_append(writer, ",\"imuStatus\":\"%s\",\"imu\":", names[state->imu_status]);
     if (!state->imu.present) {
         json_append(writer, "null");
@@ -101,6 +101,26 @@ size_t hg_state_json(char *buffer, size_t capacity, const HgSnapshot *state,
     if (last.present) {
         json_append(&writer, "{\"sequence\":%u,\"uptimeMs\":%" PRIu32 ",\"ageMs\":%" PRIu32 "}",
                     (unsigned)last.sequence, last.uptime_ms, now_ms - last.received_ms);
+    } else {
+        json_append(&writer, "null");
+    }
+    static const char *const doors[] = {"unknown", "closed", "authorized", "forced"};
+    json_append(&writer, ",\"security\":");
+    if (state->security.present) {
+        const unsigned flags = state->security_flags;
+        json_append(&writer, "{\"doorState\":\"%s\",\"nearAlarm\":%s,\"doorAlarm\":%s,"
+                    "\"buzzerActive\":%s,\"needsReference\":%s,\"rfidOnline\":%s,"
+                    "\"authorizationSeconds\":%u}", doors[state->door], boolean(flags & 1U),
+                    boolean(flags & 2U), boolean(flags & 4U), boolean(flags & 8U),
+                    boolean(flags & 16U), (unsigned)state->authorization_seconds);
+    } else {
+        json_append(&writer, "null");
+    }
+    json_append(&writer, ",\"lastCard\":");
+    if (state->card.present) {
+        json_append(&writer, "{\"source\":\"%s\",\"allowed\":%s,\"sequence\":%u,"
+                    "\"uptimeMs\":%" PRIu32 "}", state->card_source == 1 ? "physical" : "hce",
+                    boolean(state->card_allowed), (unsigned)state->card.sequence, state->card.uptime_ms);
     } else {
         json_append(&writer, "null");
     }

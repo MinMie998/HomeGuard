@@ -78,6 +78,9 @@ static int64_t stop_by;
 static int64_t offline_since;
 static int64_t trial_deadline;
 static int64_t close_at;
+/* 自动回退热点在恢复后关闭，手动开启的配网入口保留。 */
+static bool auto_close;
+static unsigned missed_events;
 
 static int64_t now_ms(void)
 {
@@ -272,7 +275,12 @@ static void got_ip(esp_ip4_addr_t ip)
         has_saved = true;
         trial_active = false;
         memset(&trial, 0, sizeof(trial));
-        live.phase = HG_WIFI_CONNECTED;
+        auto_close = true;
+        live.error = NULL;
+    }
+    /* 回滚时保留刚才的试连失败结果，原网络是否恢复由 station_ip 表示。 */
+    if (live.phase != HG_WIFI_FAILED) live.phase = HG_WIFI_CONNECTED;
+    if (live.portal_open && auto_close && !close_at) {
         close_at = now_ms() + PORTAL_CLOSE_MS;
     }
 }
@@ -371,6 +379,7 @@ static void on_message(const WifiMessage *msg)
         break;
     case WIFI_DISCONNECT:
     case WIFI_LOST_IP:
+        close_at = 0;
         if (live.station_ip.addr) {
             offline_since = now_ms();
         }
@@ -388,6 +397,7 @@ static void on_message(const WifiMessage *msg)
         break;
     case WIFI_SUBMIT:
         stop_scan();
+        auto_close = false;
         trial = msg->value.credentials;
         trial_active = true;
         trial_deadline = now_ms() + TRIAL_TIMEOUT_MS;
@@ -423,6 +433,22 @@ static void wifi_worker(void *arg)
         if (received) {
             on_message(&msg);
         }
+        /* 队列溢出时先处理旧事件，再向驱动核实实际连接，避免沿用失效 IP。 */
+        if (!uxQueueMessagesWaiting(messages) &&
+            __atomic_exchange_n(&missed_events, 0U, __ATOMIC_RELAXED)) {
+            ESP_LOGW(TAG, "Wi-Fi queue overflow, checking station");
+            esp_netif_ip_info_t info;
+            wifi_ap_record_t ap;
+            if (station_enabled && !station_stopping) {
+                if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK &&
+                    esp_netif_get_ip_info(station_netif, &info) == ESP_OK && info.ip.addr) {
+                    got_ip(info.ip);
+                } else {
+                    const WifiMessage lost = {.type = WIFI_DISCONNECT};
+                    on_message(&lost);
+                }
+            }
+        }
         const int64_t time = now_ms();
         if (trial_active && time >= trial_deadline) {
             fail_trial("connect_timeout");
@@ -444,6 +470,7 @@ static void wifi_worker(void *arg)
         }
         if (!live.portal_open && !live.station_ip.addr && time - offline_since >= SETUP_FALLBACK_MS) {
             set_portal(true);
+            auto_close = live.portal_open;
         }
 #if CONFIG_HG_UART_RX_GPIO != 0
         if (gpio_get_level(BOOT_BUTTON) != 0) {
@@ -453,6 +480,7 @@ static void wifi_worker(void *arg)
             button_since = time;
         } else if (!button_handled && time - button_since >= BOOT_HOLD_MS) {
             button_handled = true;
+            auto_close = false;
             close_at = 0;
             set_portal(true);
         }
@@ -464,6 +492,7 @@ static void wifi_worker(void *arg)
                 if (!queued_submission) {
                     stop_scan();
                     set_portal(false);
+                    if (live.portal_open) close_at = time + RETRY_MS;
                     published = live;
                 }
                 xSemaphoreGive(status_lock);
@@ -497,7 +526,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         return;
     }
     if (xQueueSend(messages, &msg, 0) != pdTRUE) {
-        ESP_LOGW(TAG, "Wi-Fi event queue full");
+        __atomic_fetch_add(&missed_events, 1U, __ATOMIC_RELAXED);
     }
 }
 

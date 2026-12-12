@@ -69,7 +69,8 @@ fun MonitorScreen(
 
     val range = snap?.range
     val distanceMm = if (stmConnected && range?.status == "valid") range.distanceMm else null
-    val nearAlarm = distanceMm != null && distanceMm <= 300
+    val security = if (stmConnected) snap?.security else null
+    val nearAlarm = security?.nearAlarm ?: (distanceMm != null && distanceMm <= 300)
 
     val imu = if (stmConnected) snap?.imu else null
     val angles = imu?.anglesDeg
@@ -307,6 +308,7 @@ fun MonitorScreen(
                 val (badgeText, badgeColor, badgeBg) = when {
                     !stmConnected -> Triple("离线", LabColors.InkMuted, LabColors.ChassisBg)
                     snap.imuStatus == "unavailable" -> Triple("IMU 不可用", LabColors.Vermilion, LabColors.VermilionSoft)
+                    snap.imuStatus == "needs_reference" -> Triple("请关门归零", LabColors.Amber, LabColors.AmberSoft)
                     snap.imuStatus == "calibrating" -> Triple("校准中 ${imu?.calibrationPercent ?: 0}%", LabColors.Amber, LabColors.AmberSoft)
                     doorOpenAlert -> Triple("已开启 ≥15°", LabColors.Vermilion, LabColors.VermilionSoft)
                     turnDeg != null -> Triple("关门/微动", LabColors.Emerald, LabColors.EmeraldSoft)
@@ -400,7 +402,7 @@ fun MonitorScreen(
         // Card 2: Ultrasonic Vernier Ruler
         LabPanel(
             title = "超声波测距标尺 (HC-SR04)",
-            subtitle = "≤ 300 mm 触发近距警戒",
+            subtitle = if (security != null) "警戒状态由 STM32 上报" else "本地预览 · ≤ 300 mm",
             trailing = {
                 val (label, accent, soft) = when {
                     !stmConnected || range == null -> Triple("无数据", LabColors.InkMuted, LabColors.ChassisBg)
@@ -436,7 +438,7 @@ fun MonitorScreen(
                     )
                 }
                 Text(
-                    text = "警戒线 300 mm",
+                    text = "参考线 300 mm",
                     style = MonoStyle.copy(fontSize = 10.sp),
                     color = LabColors.Vermilion
                 )
@@ -459,12 +461,29 @@ fun MonitorScreen(
         // Card 3: Hardware & Last Event Summary
         LabPanel(
             title = "硬件状态与最新事件",
-            subtitle = "由 STM32 串口遥测同步（安全控制待固件接入）"
+            subtitle = if (security == null) "安防状态暂无数据" else "由 STM32 串口遥测同步"
         ) {
+            security?.let { sec ->
+                val door = when (sec.doorState) {
+                    "closed" -> "已关门"
+                    "authorized" -> "授权开门"
+                    "forced" -> "未授权开门"
+                    else -> "未知"
+                }
+                KeyValueRow(key = "门状态", value = if (sec.doorAlarm) "$door · 门警报" else door)
+                KeyValueRow(key = "读卡器", value = if (sec.rfidOnline) "在线" else "离线")
+                KeyValueRow(key = "授权剩余", value = "${sec.authorizationSeconds} 秒")
+                KeyValueRow(key = "蜂鸣器", value = if (sec.buzzerActive) "响铃中" else "静音")
+                snap?.lastCard?.let { card ->
+                    val source = if (card.source == "hce") "手机" else "实体卡"
+                    KeyValueRow(key = "最近刷卡", value = "$source · " + if (card.allowed) "通过" else "拒绝")
+                }
+            }
             KeyValueRow(
                 key = "IMU 状态",
                 value = when (snap?.imuStatus) {
                     "ready" -> "就绪 (${if (imu?.stationary == true) "静止" else if (imu?.stationary == false) "运动中" else "--"})"
+                    "needs_reference" -> "请关门后在开发板归零"
                     "calibrating" -> "零偏校准中 (${imu?.calibrationPercent ?: 0}%)"
                     "unavailable" -> "不可用"
                     else -> "--"

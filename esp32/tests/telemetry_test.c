@@ -140,8 +140,33 @@ static void test_expiry_and_types(void)
     assert(!state.last_frame.present && !state.range.present);
 }
 
+static void test_security(void)
+{
+    HgTelemetry rx = {0};
+    HgSnapshot s;
+    HgNetwork net = {0};
+    char json[1536];
+    send(&rx, 3, (uint8_t[26]){0}, 26, 1, 1, 1);
+    send(&rx, 6, (uint8_t[]){3, 30, 0}, 3, 2, 2, 2);
+    send(&rx, 7, (uint8_t[]){2, 0}, 2, 3, 3, 3);
+    send(&rx, 6, (uint8_t[]){4, 0, 0}, 3, 4, 4, 4);
+    send(&rx, 7, (uint8_t[]){0, 1}, 2, 5, 5, 5);
+    hg_telemetry_snapshot(&rx, &s, 6);
+    assert(s.bad_frames == 2 && s.imu_status == HG_IMU_NEEDS_REFERENCE);
+    assert(hg_state_json(json, sizeof json, &s, &net, 6));
+    assert(strstr(json, "\"doorState\":\"forced\"") && strstr(json, "\"buzzerActive\":true"));
+    assert(strstr(json, "\"source\":\"hce\",\"allowed\":false"));
+    send(&rx, 3, (uint8_t[26]){0}, 26, 6, 6, 1400);
+    hg_telemetry_snapshot(&rx, &s, 1502);
+    assert(!s.security.present && s.card.present && s.imu_status == HG_IMU_CALIBRATING);
+    send(&rx, 1, (uint8_t[]){1}, 1, 0, 0, 1510);
+    hg_telemetry_snapshot(&rx, &s, 1510);
+    assert(!s.card.present && !s.security.present);
+}
+
 int main(void)
 {
+    test_security();
     test_stream();
     test_sensor_state();
     test_expiry_and_types();

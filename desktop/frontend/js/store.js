@@ -233,6 +233,13 @@
     d.ledRed = false;
     d.buzzerOn = false;
 
+    if (live.security && Date.now() - Date.parse(live.security.receivedAt) >= 1500) {
+      live.security = null;
+      state.rfidState = "reserved";
+      state.rfidOwner = "读卡状态过期";
+      if (live.device.imuStatus === "needs_reference") live.device.imuStatus = "unknown";
+    }
+    state.disarmRemainMs = live.security ? live.security.authorizationSeconds * 1000 : 0;
     if (!live.connected) {
       d.themeState = live.error ? "alarm" : "standby";
       d.headline = live.error ? "链路断开 / 等待重连" : "正在连接遥测源";
@@ -247,6 +254,21 @@
       return;
     }
 
+    var sec = live.security;
+    if (sec) {
+      d.doorOpen = sec.doorState === "authorized" || sec.doorState === "forced";
+      d.doorState = ({ authorized: "legal_open", forced: "forced_open" })[sec.doorState] || sec.doorState;
+      d.alarmMode = sec.doorAlarm ? "forced_entry" : sec.nearAlarm ? "intrusion" : "none";
+      d.buzzerOn = sec.buzzerActive;
+      d.ledRed = sec.nearAlarm || sec.doorAlarm;
+      d.ledGreen = live.device.ready === true;
+      d.themeState = d.ledRed ? "alarm" : sec.authorizationSeconds ? "disarmed" : "standby";
+      d.headline = sec.doorAlarm ? "门禁告警" : sec.nearAlarm ? "近距告警" :
+        sec.authorizationSeconds ? "授权剩余 " + sec.authorizationSeconds + " 秒" : "实时安防 · STM32";
+      d.subline = live.device.imuStatus === "unavailable" ? "IMU 离线" : sec.needsReference ?
+        "请关门后在开发板归零" : ({unknown:"门状态未知", closed:"门已关闭", authorized:"授权开门", forced:"未授权开门"})[sec.doorState];
+      return;
+    }
     if (distClose || doorOpen) {
       d.themeState = "filtered";
     } else if (live.device.imuStatus === "calibrating") {
@@ -419,6 +441,8 @@
   function setMode(nextMode) {
     if (state.mode === nextMode) return;
     state.mode = nextMode;
+    state.live.security = null;
+    state.live.cardKey = null;
     state._forcedLatched = false;
     state._legalDoorLatch = false;
     state._prevAlarmMode = "none";
@@ -487,6 +511,18 @@
     live.device = Object.assign({ ready: null, lcdReady: null, touchReady: null, imuStatus: "unknown" },
       live.connected ? snapshot.device : null);
     live.imuBias = live.connected && snapshot.imuBias ? snapshot.imuBias.biasMdps : null;
+    live.security = live.connected ? snapshot.security || null : null;
+    var card = live.connected ? snapshot.lastCard : null;
+    state.rfidState = !live.security?.rfidOnline ? "reserved" : !card ? "idle" : card.allowed ? "valid" : "invalid";
+    state.rfidUid = card ? (card.source === "hce" ? "手机 NFC" : "实体卡") : "--";
+    state.rfidOwner = !live.security ? "暂无读卡状态" : !live.security.rfidOnline ? "读卡器离线" :
+      !card ? "等待读卡" : card.allowed ? "最近刷卡通过" : "最近刷卡拒绝";
+    var cardKey = card && card.sequence + "/" + card.uptimeMs;
+    if (cardKey && cardKey !== live.cardKey) {
+      state.rfidPulseAt = performance.now();
+      logEvent(card.allowed ? "ok" : "alarm", "rfid", state.rfidUid + " · " + (card.allowed ? "通过" : "拒绝"));
+    }
+    live.cardKey = cardKey;
     live.touchCalibration = live.connected ? snapshot.touchCalibration || null : null;
     live.lastFrame = live.connected ? snapshot.lastFrame || null : null;
 

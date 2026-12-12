@@ -471,13 +471,19 @@
     var d = state.derived;
 
     if (state.mode !== "sandbox") {
-      dom.pirBadge.textContent = "固件待接入";
+      dom.pirBadge.textContent = "未启用";
       dom.pirBadge.className = "status-chip";
       dom.gateRowDist.className = "ann-row" + (d.distClose ? " is-amber" : "");
       dom.gateValDist.textContent = d.distClose ? "LOCAL<" + state.thresholds.intrusionCm : "SAFE";
       dom.gateRowPir.className = "ann-row";
       dom.gateValPir.textContent = "RESERVED";
       dom.fusionVerdict.className = "verdict-strip" + (d.distClose ? " is-filtered" : "");
+      if (state.live.security) {
+        dom.gateValDist.textContent = state.live.security.nearAlarm ? "ALARM" : "—";
+        dom.fusionVerdict.textContent = d.headline;
+        dom.fusionVerdict.className = "verdict-strip" + (d.ledRed ? " is-alarm" : "");
+        return;
+      }
       dom.fusionVerdict.textContent = d.distClose
         ? "本地阈值越限预览 · PIR 传感器固件待接入"
         : "PIR 红外接口预留中 · 待后续联动固件接入";
@@ -636,7 +642,7 @@
     dom.rfidCard.setAttribute("data-rfid-state", state.rfidState);
     dom.rfidStamp.textContent =
       state.rfidState === "reserved"
-        ? "待接入"
+        ? (state.live.security ? "离线" : "暂无数据")
         : state.rfidState === "valid"
           ? "合法放行"
           : state.rfidState === "invalid"
@@ -645,13 +651,13 @@
     dom.rfidUid.textContent = state.rfidUid;
     dom.rfidOwner.textContent = state.rfidOwner;
     dom.disarmTimeText.textContent =
-      state.mode === "sandbox" ? (state.disarmRemainMs / 1000).toFixed(1) + " s" : "待接入";
+      state.mode === "sandbox" || state.live.security ? (state.disarmRemainMs / 1000).toFixed(1) + " s" : "待接入";
     dom.disarmBarFill.style.width =
-      state.mode === "sandbox" ? Math.min(100, (state.disarmRemainMs / state.disarmDurationMs) * 100).toFixed(1) + "%" : "0%";
+      state.mode === "sandbox" || state.live.security ? Math.min(100, (state.disarmRemainMs / state.disarmDurationMs) * 100).toFixed(1) + "%" : "0%";
 
     /* 门体状态徽章 */
     var sign = state.imu.turnDeg >= 0 ? "+" : "";
-    if (state.mode !== "sandbox" && !state.imu.ready) {
+    if (state.mode !== "sandbox" && (!state.imu.ready || d.doorState === "unknown")) {
       dom.doorStateBadge.className = "door-pill";
       dom.doorStateBadge.textContent = "ATTITUDE · --";
     } else if (d.doorState === "forced_open") {
@@ -666,10 +672,11 @@
     } else {
       dom.doorStateBadge.className = "door-pill is-closed";
       dom.doorStateBadge.textContent =
-        (state.mode === "sandbox" ? "DOOR LOCKED · " : "ATTITUDE · ") + sign + state.imu.turnDeg.toFixed(1) + "°";
+        (state.mode === "sandbox" ? "DOOR LOCKED · " : state.live.security ? "CLOSED · " : "ATTITUDE · ") + sign + state.imu.turnDeg.toFixed(1) + "°";
     }
 
     /* 3D IMU 数值与校准 */
+    var needsZero = state.mode !== "sandbox" && state.live.device.imuStatus === "needs_reference";
     if (state.imu.unavailable) {
       dom.imuMotionBadge.textContent = "OFFLINE";
       dom.imuMotionBadge.className = "status-chip is-danger";
@@ -681,21 +688,22 @@
         ? state.imu.stationary === false
           ? "MOVING"
           : "STILL"
-        : "CAL " + state.imu.calPercent + "%";
+        : needsZero ? "需归零" : "CAL " + state.imu.calPercent + "%";
       dom.imuMotionBadge.className = "status-chip " + (!state.imu.ready ? "is-blue" : state.imu.stationary === false ? "is-warn" : "is-ok");
       dom.imuRoll.textContent = state.imu.ready ? (state.imu.rollDeg >= 0 ? "+" : "") + state.imu.rollDeg.toFixed(1) + "°" : "--";
       dom.imuPitch.textContent = state.imu.ready ? (state.imu.pitchDeg >= 0 ? "+" : "") + state.imu.pitchDeg.toFixed(1) + "°" : "--";
       dom.imuTurn.textContent = state.imu.ready ? (state.imu.turnDeg >= 0 ? "+" : "") + state.imu.turnDeg.toFixed(1) + "°" : "--";
     }
-    dom.imuCalText.textContent = state.imu.calPercent + "%";
+    dom.imuCalText.textContent = needsZero ? "需归零" : state.imu.calPercent + "%";
     dom.imuCalFill.style.width = state.imu.calPercent + "%";
 
     /* 硬件外设镜像 */
-    if (state.mode === "sandbox") {
+    if (state.mode === "sandbox" || state.live.security) {
       dom.hwLedRed.className = "hw-bezel" + (d.ledRed ? " is-active" : "");
       dom.hwLedRed.querySelector(".bezel-copy span").textContent = d.ledRed ? "ALARM" : "OFF";
       dom.hwLedGreen.className = "hw-bezel" + (d.ledGreen ? " is-active" : "");
-      dom.hwLedGreen.querySelector(".bezel-copy span").textContent = d.ledGreen ? "ON" : "OFF";
+      dom.hwLedGreen.querySelector(".bezel-copy span").textContent =
+        state.mode === "sandbox" ? (d.ledGreen ? "ON" : "OFF") : (d.ledGreen ? "READY" : "—");
       dom.hwBuzzer.className = "hw-bezel" + (d.buzzerOn ? " is-active" : "");
       dom.hwBuzzer.querySelector(".bezel-copy span").textContent = d.buzzerOn ? "ACTIVE" : "MUTE";
     } else {
