@@ -163,3 +163,52 @@ test("door alarm takes priority and stale readings disappear in every theme", ()
     assert.doesNotMatch(view(m, 1600, 0, "REC", 80, 24, 0, i), /门异常/);
   }
 });
+
+test("launcher shortcuts, report navigation and theme rendering fit the console", async () => {
+  const { Menu } = await import("../dist/cli/menu.js");
+  const m = new Menu();
+  assert.equal(m.key("", { name: "up" }), undefined);
+  assert.equal(m.key("", { name: "return" }), "8");
+  assert.equal(m.key("2", { name: "2" }), "2");
+  for (const theme of [0, 1, 2, 3]) {
+    m.theme = theme;
+    for (const screen of ["home", "port", "address", "report"]) {
+      m.screen = screen;
+      m.ports = ["COM1", "COM2", "COM3", "COM4", "COM5"];
+      m.report = ["long ".repeat(150)];
+      for (const [w, h] of [
+        [38, 16],
+        [58, 22],
+        [80, 24],
+      ]) {
+        const lines = m
+          .render(w, h)
+          .replace(/\x1b\[[0-9;]*[mKJ]/g, "")
+          .split("\r\n");
+        assert.ok(lines.length < h, screen + " " + lines.length);
+        for (const line of lines)
+          assert.ok(line.replace(/[\u4e00-\u9fff\uff00-\uffef\u3000-\u303f]/g, "XX").length < w, line);
+      }
+    }
+  }
+  m.key("", { name: "escape" });
+  assert.equal(m.screen, "home");
+  assert.equal(m.key("q", { name: "q" }), "quit");
+});
+
+test("color dashboard assigns four metric colors, gradient and red alarm priority", () => {
+  const m = new Monitor();
+  m.source = "模拟 demo";
+  const data = new TelemetryStore("demo").snapshot;
+  data.connection.connected = true;
+  data.lastFrame = { uptimeMs: 4, sequence: 2, receivedAt: "time" };
+  data.range = { distanceMm: 500, status: "valid" };
+  data.security = { doorAlarm: false, nearAlarm: false, doorState: "closed", rfidOnline: true };
+  m.add({ name: "state", host_ms: 0, data });
+  m.distances.push(401, 402, 404, 416, 417, 420, 450);
+  const screen = view(m, 20, 0, "REC", 80, 24);
+  for (const n of [81, 215, 177, 212, 111, 141, 213, 211]) assert.ok(screen.includes("38;5;" + n + ";"));
+  assert.doesNotMatch(screen, /38;5;(46|78|118);/);
+  data.security.nearAlarm = true;
+  assert.match(view(m, 20, 0, "REC", 80, 24), /38;5;203;48;5;16m接近告警/);
+});

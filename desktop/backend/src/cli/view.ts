@@ -9,8 +9,8 @@ export function safe(value: unknown) {
 function cells(c: string) {
   return /[\u2500-\u259f\u2190\u2192]/.test(c) || c.codePointAt(0)! < 256 ? 1 : 2;
 }
-const measure = (s: string) => Array.from(s).reduce((n, c) => n + cells(c), 0);
-function fit(text: string, width: number) {
+export const measure = (s: string) => Array.from(s).reduce((n, c) => n + cells(c), 0);
+export function fit(text: string, width: number) {
   let result = "";
   for (const c of safe(text)) {
     if (cells(c) > width) break;
@@ -21,7 +21,7 @@ function fit(text: string, width: number) {
 }
 
 export const themes = [
-  { name: "彩色监控", bg: 16, accent: 46, sub: 81, dim: 250, labels: [81, 118, 215, 213], frame: "" },
+  { name: "彩色监控", bg: 16, accent: 75, sub: 183, dim: 250, labels: [81, 215, 177, 212], frame: "" },
   {
     name: "字符仪表",
     bg: 234,
@@ -44,7 +44,7 @@ export const themes = [
 ];
 const white = 255,
   cyan = 81,
-  green = 78,
+  normal = 117,
   amber = 221,
   red = 203;
 function unit(value: unknown, suffix: string) {
@@ -66,6 +66,7 @@ export function view(
   part = 0,
   themeIndex = 0,
   paused = false,
+  inMenu = false,
 ) {
   const live = ms - m.last < 1500;
   const s = live ? m.state : undefined;
@@ -119,14 +120,14 @@ export function view(
     else if (m.timeouts) focus = ["本次出现过 I2C 超时", amber];
     else if (m.slow) focus = ["采样间隔曾超过 30 ms", amber];
     else if (m.late) focus = ["本次出现过任务超期", amber];
-    else if (gap !== undefined) focus = ["采样间隔尚未超过 30 ms", green];
+    else if (gap !== undefined) focus = ["采样间隔尚未超过 30 ms", normal];
   } else if (sec?.doorAlarm || sec?.doorState === "forced") focus = ["门异常，请检查门状态", red];
   else if (sec?.nearAlarm) focus = ["接近告警，请查看距离", red];
   else if (imu === "unavailable") focus = ["姿态传感器离线", amber];
   else if (sec?.needsReference || imu === "needs_reference") focus = ["请关门后归零", amber];
   else if (sec && !sec.rfidOnline) focus = ["读卡器离线", amber];
   else if (sec?.authorizationSeconds) focus = ["已授权，剩余 " + sec.authorizationSeconds + " 秒", cyan];
-  else if (sec) focus = ["当前无告警", green];
+  else if (sec) focus = ["当前无告警", normal];
 
   const overview: Group = !live
     ? [
@@ -254,6 +255,7 @@ export function view(
 
   const theme = themes[themeIndex] ?? themes[0];
   const { accent, dim, sub, bg, frame } = theme;
+  const colorful = themeIndex === 0;
   const ascii = themeIndex === 1,
     neon = themeIndex === 3;
   const narrow = width < 58;
@@ -281,14 +283,17 @@ export function view(
   const tag = theme.name + " " + (themeIndex + 1) + "/4";
   const title = (narrow ? "" : neon ? "HG:// " : "HOMEGUARD   ") + tag;
   const right = head + "  " + mode + (narrow ? "" : "   " + Math.floor(ms / 1000) + " s");
-  row(paint(fit(title, inner - measure(right)), accent, bg, true) + paint(right, paused ? amber : dim));
+  row(
+    paint(fit(title, inner - measure(right)), accent, bg, true) +
+      paint(right, paused ? amber : colorful ? 222 : dim),
+  );
   if (height >= 21) row();
   const tabs = ["概览", rtt ? "性能" : "详情", "通信", "事件"].map((name, i) => {
     const txt = i + 1 + " " + name;
-    if (i !== tab) return paint(txt, dim);
+    if (i !== tab) return paint(txt, colorful ? theme.labels[i] : dim);
     if (ascii) return paint("[" + txt + "]", accent, bg, true);
     if (neon) return paint(">" + txt + "_", accent, bg, true);
-    return paint(" " + txt + " ", 16, accent, true);
+    return paint(" " + txt + " ", 16, colorful ? theme.labels[i] : accent, true);
   });
   row(tabs.join(paint(narrow ? "  " : "     ", dim)));
   row();
@@ -320,9 +325,26 @@ export function view(
     }
     const [key, value, color] = metrics[i];
     const col = narrow ? 14 : 22;
-    const labelPrefix = narrow ? "" : neon ? "0" + (i + 1) + " / " : ascii ? ":: " : "";
+    const labelPrefix = narrow
+      ? ""
+      : colorful
+        ? "▌  "
+        : neon
+          ? "0" + (i + 1) + " / "
+          : ascii
+            ? ":: "
+            : "";
     const text = safe(value);
-    const valueColor = color === red ? red : neon ? accent : color === cyan ? accent : white;
+    const valueColor =
+      color === red
+        ? red
+        : text === "—"
+          ? dim
+          : colorful
+            ? theme.labels[i % 4]
+            : neon || color === cyan
+              ? accent
+              : white;
     const label = paint(fit(labelPrefix + key, col), theme.labels[i % 4]);
     const dots = ascii ? " . . " : neon ? " > " : "";
     row(
@@ -347,10 +369,17 @@ export function view(
   } else if (showChart) {
     row("", true);
     const data = history.slice(-Math.min(48, inner - 12));
-    const symbols = ascii ? " .:-=+*#%@" : "▁▂▃▄▅▆▇█";
+    const symbols = "▁▂▃▄▅▆▇█";
     const peak = Math.max(1, ...data);
-    const plot = data.map((x) => symbols[Math.round((x / peak) * (symbols.length - 1))]).join("");
-    row(paint(rtt ? "间隔走势  " : "距离走势  ", dim) + paint(plot, accent), true);
+    // 渐变只代表时间顺序，告警由上方提示单独标红。
+    const gradient = [75, 81, 111, 141, 177, 213, 211, 215];
+    const plot = data
+      .map((x, i) => {
+        const bar = symbols[Math.round((x / peak) * (symbols.length - 1))];
+        return colorful ? paint(bar, gradient[Math.floor((i * gradient.length) / data.length)]) : bar;
+      })
+      .join("");
+    row(paint(rtt ? "间隔走势  " : "距离走势  ", dim) + (colorful ? plot : paint(plot, accent)), true);
   }
   if (lines.length < Math.min(height - 1, 26) - 2) row("", true);
   if (frame) lines.push(paint(frame[2] + frame[4].repeat(cols - 2) + frame[3], sub));
@@ -360,12 +389,18 @@ export function view(
     ["T", "主题"],
     ["空格", paused ? "恢复" : "冻结"],
     ...(badge === "回放" ? [] : [["F8", "标记" + m.marks.length]]),
-    ["Q", "退出"],
+    inMenu ? ["Esc", "返回"] : ["Q", "退出"],
   ];
   if (width >= 70) keys.splice(1, 0, ["5-8", "直选"]);
   const footer = keys
-    .map(([k, v]) => paint(k, accent, bg, true) + paint(" " + v, dim))
+    .map(
+      ([k, v], i) => paint(k, colorful ? theme.labels[i % 4] : accent, bg, true) + paint(" " + v, dim),
+    )
     .join(paint(narrow ? " " : "   ", dim));
-  row(length(footer) <= inner ? footer : paint("T 主题  空格 冻结  Q 退出", accent));
+  row(
+    length(footer) <= inner
+      ? footer
+      : paint(inMenu ? "T 主题  空格 冻结  Esc 返回" : "T 主题  空格 冻结  Q 退出", accent),
+  );
   return lines.map((l) => "\x1b[2K" + margin + l + "\x1b[0m").join("\r\n") + "\x1b[J";
 }

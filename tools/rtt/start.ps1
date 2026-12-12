@@ -21,6 +21,7 @@ try {
     if ($i -eq 100) { throw "OpenOCD timeout. See $log" }
     if ($Tui) {
         node (Join-Path $PSScriptRoot '../../desktop/backend/dist/cli/main.js') rtt --record
+        if ($LASTEXITCODE -ne 0) { throw 'RTT capture stopped without valid data.' }
     } else {
         python (Join-Path $PSScriptRoot 'capture.py')
     }

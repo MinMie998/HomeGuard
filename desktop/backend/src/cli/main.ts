@@ -6,11 +6,10 @@ import {
   mkdirSync,
   existsSync,
   readdirSync,
-  readFileSync,
   writeFileSync,
 } from "node:fs";
 import { finished } from "node:stream/promises";
-import { fileURLToPath } from "node:url";
+import { launch, root, loadTheme, saveTheme } from "./menu.js";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { SerialPort } from "serialport";
@@ -19,8 +18,8 @@ import { Monitor, parseLine } from "./model.js";
 import type { Entry } from "./model.js";
 import { view, safe, themes } from "./view.js";
 
-const root = fileURLToPath(new URL("../../sessions/", import.meta.url));
 const help = `HomeGuard TUI   npm run tui -- <模式> [参数]
+  menu             交互主菜单
   demo             模拟串口
   demo-rtt         模拟性能诊断
   devices          查看本机串口
@@ -44,11 +43,12 @@ function recording(path?: string) {
   return join(root, id, "events.jsonl");
 }
 
-async function main() {
+async function main(args = process.argv.slice(2), embedded = false): Promise<string | void> {
   const {
     positionals: [mode = "demo", arg, ...extra],
     values,
   } = parseArgs({
+    args,
     allowPositionals: true,
     options: {
       duration: { type: "string" },
@@ -57,6 +57,7 @@ async function main() {
     },
   });
   if (values.help) return console.log(help);
+  if (mode === "menu") return launch((argv) => main(argv, true));
   if (mode === "devices") {
     const ports = await SerialPort.list();
     console.log(
@@ -88,19 +89,7 @@ async function main() {
   const monitor = new Monitor(),
     ctrl = new AbortController(),
     { signal } = ctrl;
-  const preference = join(root, "theme.txt");
-  let theme = 0;
-  if (interactive && existsSync(preference)) {
-    try {
-      const saved = readFileSync(preference, "utf8").trim();
-      theme = Math.max(
-        0,
-        themes.findIndex((t) => t.name === saved),
-      );
-    } catch {
-      /* 主题文件不可读时使用默认样式。 */
-    }
-  }
+  let theme = interactive ? loadTheme() : 0;
   let frozen: { data: Monitor; time: number } | undefined;
   let tab = 0,
     part = 0,
@@ -144,12 +133,13 @@ async function main() {
           part,
           theme,
           !!frozen,
+          embedded,
         ),
     );
   }
   const stop = () => ctrl.abort();
   function key(_: string, k: { name: string; ctrl: boolean }) {
-    if (k.name === "q" || (k.ctrl && k.name === "c")) stop();
+    if (k.name === "escape" || k.name === "q" || (k.ctrl && k.name === "c")) stop();
     if (/^[1-4]$/.test(k.name)) {
       tab = Number(k.name) - 1;
       part = 0;
@@ -165,12 +155,7 @@ async function main() {
     }
     if (k.name === "t" || k.name === "tab" || /^[5-8]$/.test(k.name)) {
       theme = /^[5-8]$/.test(k.name) ? Number(k.name) - 5 : (theme + 1) % themes.length;
-      try {
-        mkdirSync(root, { recursive: true });
-        writeFileSync(preference, themes[theme].name);
-      } catch {
-        /* 只读目录下仍可在本次会话切换。 */
-      }
+      saveTheme(theme);
     }
     if (frozen) frozen.data.marks = monitor.marks;
     draw();
@@ -181,9 +166,10 @@ async function main() {
   const refresh = interactive ? setInterval(draw, 250) : undefined;
   try {
     if (interactive) {
-      emitKeypressEvents(process.stdin);
-      process.stdin.setRawMode(true);
+      if (!embedded) emitKeypressEvents(process.stdin);
+      if (!embedded) process.stdin.setRawMode(true);
       process.stdin.on("keypress", key);
+      process.stdin.resume();
       process.stdout.write("\x1b[2J\x1b[H\x1b[?25l");
     }
     if (fromFile) {
@@ -222,8 +208,10 @@ async function main() {
     process.off("SIGTERM", stop);
     if (interactive) {
       process.stdin.off("keypress", key);
-      process.stdin.setRawMode(false);
-      process.stdin.pause();
+      if (!embedded) {
+        process.stdin.setRawMode(false);
+        process.stdin.pause();
+      }
       process.stdout.write("\x1b[?25h\x1b[H\x1b[J");
     }
     if (out) {
@@ -243,21 +231,26 @@ async function main() {
     "",
     "— 表示无观测。RTT 序号缺口可能放大 IMU 间隔。",
   ].join("\n");
-  if (!interactive) console.log(report);
-  else {
-    console.log("\n  " + safe(monitor.source) + "    已结束\n");
-    console.log("  操作标记    " + monitor.marks.length + " 次");
-    if (monitor.rows) console.log("  最长采样间隔    " + (monitor.peak.gap ?? "—") + " ms");
-    if (out) console.log("\n  完整报告已保存，菜单 7 可查看汇总。");
+  if (embedded && mode === "analyze") return report;
+  if (!embedded) {
+    if (!interactive) console.log(report);
+    else {
+      console.log("\n  " + safe(monitor.source) + "    已结束\n");
+      console.log("  操作标记    " + monitor.marks.length + " 次");
+      if (monitor.rows) console.log("  最长采样间隔    " + (monitor.peak.gap ?? "—") + " ms");
+      if (out) console.log("\n  完整报告已保存，菜单 7 可查看汇总。");
+    }
   }
   if (out) {
     writeFileSync(join(folder, "report.md"), report + "\n");
-    console.log(folder);
+    if (!embedded) console.log(folder);
   }
   if (!fromFile && !monitor.rows && !monitor.state?.lastFrame) {
+    if (embedded) return "未收到有效帧，请检查连接";
     console.error(safe(monitor.link || monitor.state?.connection.error || "未收到有效帧"));
     process.exitCode = 2;
   }
+  if (embedded) return out ? "已保存录制，按 7 查看报告" : fromFile ? "回放结束" : "已断开连接";
 }
 main().catch((err) => {
   console.error(safe(err.message));
