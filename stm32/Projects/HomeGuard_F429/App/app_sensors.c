@@ -65,11 +65,24 @@ static void UpdateImu(uint32_t now, bool zeroRequested)
     static bool ready;
     static bool calibrated;
     static bool unavailableReported;
+#ifdef HOMEGUARD_USE_FREERTOS
+    static bool pendingZero;
+    static uint32_t zeroAt;
+#endif
     Mpu6050Sample sample;
     const ImuMotion *motion;
     /* 掉线后降低重试频率，避免频繁占用触摸共用的 I²C。 */
     const uint32_t interval = ready ? IMU_INTERVAL_MS : IMU_RETRY_MS;
 
+#ifdef HOMEGUARD_USE_FREERTOS
+    /* 总线短暂繁忙时保留归零操作，超时后不再执行旧请求。 */
+    if (zeroRequested && ready)
+    {
+        pendingZero = true;
+        zeroAt = now;
+    }
+    zeroRequested = pendingZero && ready && now - zeroAt <= 250U;
+#endif
     if (now - lastPoll < interval && !(zeroRequested && ready))
     {
         return;
@@ -78,10 +91,25 @@ static void UpdateImu(uint32_t now, bool zeroRequested)
 #ifdef HOMEGUARD_USE_FREERTOS
     if (!Bus_Take())
     {
+        if (ready && now - lastPoll > 100U)
+        {
+            ImuMotion_InvalidateReference();
+            Security_UpdateImu(NULL, now);
+            Screen_SetImu(NULL, NULL);
+            Telemetry_Event(TELEMETRY_IMU_READ_FAILED);
+            ready = calibrated = pendingZero = false;
+            unavailableReported = true;
+            lastPoll = now;
+        }
         return;
     }
+    pendingZero = false;
+    /* 补偿正常调度抖动，不在掉线或长时间阻塞后追赶历史采样。 */
+    if (ready && !zeroRequested && now - lastPoll < interval + 10U)
+        lastPoll += interval;
+    else
 #endif
-    lastPoll = now;
+        lastPoll = now;
     if (!ready)
     {
         ready = Mpu6050_Init();

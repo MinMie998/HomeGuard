@@ -8,7 +8,7 @@ enum { COMMAND = 1, IRQ = 4, ERROR_REG = 6, FIFO = 9, LEVEL = 10,
        CONTROL = 12, FRAMING = 13, TX_CONTROL = 20, VERSION = 55 };
 static Phase phase;
 static uint32_t since;
-static uint8_t level, serial[5], misses;
+static uint8_t level, serial[5], misses, extensions;
 static bool online, held, ioError;
 static const uint8_t cascade[] = {0x93, 0x95, 0x97};
 
@@ -146,11 +146,13 @@ static bool Advance(uint8_t *data, uint8_t n, uint32_t now, ReaderEvent *event)
     }
     else if (phase == ATS && data[0] == n - 2)
     {
+        extensions = 0;
         Send(APDU, selectAid, sizeof selectAid, now);
         return false;
     }
-    else if (phase == APDU && n == 4 && data[0] == 0xf2 && data[1] > 0 && data[1] <= 59)
+    else if (phase == APDU && n == 4 && data[0] == 0xf2 && data[1] > 0 && data[1] <= 59 && extensions < 3U)
     {
+        ++extensions;
         Send(APDU, data, 2, now);
         return false;
     }
@@ -173,6 +175,8 @@ static bool Advance(uint8_t *data, uint8_t n, uint32_t now, ReaderEvent *event)
 void Reader_Init(void)
 {
     RfidSpi_Init();
+    online = held = ioError = false;
+    misses = 0;
     phase = PROBE;
     since = 0;
 }
