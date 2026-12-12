@@ -1,6 +1,6 @@
 # HomeGuard 上位机后端交接文档
 
-仓库内上位机位于 `desktop/frontend/`，由 HTML、CSS 和 JavaScript 组成。Node.js 后端提供 **只读遥测**，覆盖 HC-SR04、MPU6050、触摸校准和设备事件。页面支持本地沙盒、后端 SSE 和 Web Serial。板载 LCD 显示近距离和 IMU 破门告警，当前遥测仍缺门禁和声光状态字段。
+仓库内上位机位于 `desktop/frontend/`，由 HTML、CSS 和 JavaScript 组成。Node.js 后端提供 **只读遥测**，覆盖 HC-SR04、MPU6050、触摸校准和设备事件。页面支持本地沙盒、后端 SSE 和 Web Serial。板载 LCD 显示近距离和 IMU 破门告警，RTOS Release 扩展帧提供门禁和蜂鸣器状态。
 
 ## 1. 运行与接入方式
 
@@ -70,9 +70,15 @@ type TelemetrySnapshot = {
     ready: boolean | null;
     lcdReady: boolean | null;
     touchReady: boolean | null;
-    imuStatus: "unknown" | "calibrating" | "ready" | "unavailable";
+    imuStatus: "unknown" | "calibrating" | "ready" | "unavailable" | "needs_reference";
   };
   lastFrame: Stamp | null;
+  security: (Stamp & {
+    doorState: "unknown" | "closed" | "authorized" | "forced";
+    nearAlarm: boolean; doorAlarm: boolean; buzzerActive: boolean;
+    needsReference: boolean; rfidOnline: boolean; authorizationSeconds: number;
+  }) | null;
+  lastCard: (Stamp & { source: "physical" | "hce"; allowed: boolean }) | null;
   range: (Stamp & {
     status: "valid" | "no_echo" | "out_of_range";
     distanceMm: number | null; // u16 毫米，厘米显示时除以 10
@@ -109,6 +115,8 @@ type TelemetrySnapshot = {
 | `0x02` 测距 | `range` | 每次完成测距，约 120 ms 一次，约 8.3 Hz，含无效测量 |
 | `0x03` IMU | `imu`、`device.imuStatus` | 读到有效样本时约 200 ms 一次，约 5 Hz，刚完成校准时可提前上报 |
 | `0x04` IMU 零偏 | `imuBias` | 每轮零偏校准首次完成时 |
+| `0x06` 安防 | `security` | 变化时及每秒一次，授权倒计时 0–4 秒 |
+| `0x07` 刷卡 | `lastCard` | 每次读卡完成，保留最近一次 |
 | `0x05` 触摸校准 | `touchCalibration` | 触摸初始化成功时发送默认值，完成实测校准后再发送 |
 | 其他合法 v1 类型 | `diagnostics.unknownFrames` | 当前固件只发送上述五种。未知消息通过 CRC 后计数，负载不进入快照 |
 
@@ -178,7 +186,7 @@ type TelemetrySnapshot = {
 
 ### 浏览器直连的二进制帧
 
-主线实体板选 Keil 的 `HomeGuard_LVGL_Binary`。USART1 为 **115200 8N1**，`PA9 TX` 接 **3.3 V USB 转串口模块的 RX**，两端共地。文本目标 `HomeGuard_LVGL` 用于串口助手。普通 LCD 的 `HomeGuard_F429_Binary` 也兼容 v1 帧。 [Keil 目标与固件路径](../stm32/Projects/HomeGuard_F429/README.md#lvgl-固件)
+本分支上位机联调选 `HomeGuard_RTOS_Release`，裸机对照选 `HomeGuard_LVGL_Binary`。USART1 为 **115200 8N1**，`PA9 TX` 接 **3.3 V USB 转串口模块的 RX**，两端共地。文本目标 `HomeGuard_LVGL` 用于串口助手。普通 LCD 的 `HomeGuard_F429_Binary` 也兼容 v1 帧。 [Keil 目标与固件路径](../stm32/Projects/HomeGuard_F429/README.md#lvgl-固件)
 
 | 帧内偏移（十进制） | 类型 | 字段或值 |
 | --- | --- | --- |
@@ -199,6 +207,8 @@ type TelemetrySnapshot = {
 | `02` / 3 | `11 status:u8`，0 有效、1 无回波、2 超量程。 `12 distanceMm:u16`（mm），无效时为 0 |
 | `03` / 26 | `11 flags:u8`，bit 0 已校准、bit 1 静止，可出现 `0/1/3`。 `12 calibrationPercent:u8`（0–100%）。 `13 ax`、`15 ay`、`17 az`、`19 gx`、`21 gy`、`23 gz` 均为 i16 原始计数。 `25 roll`、`29 pitch`、`33 turn` 均为 i32，单位 0.1°，转成度需除以 10，未校准填 0 |
 | `04` / 12 | `11 x`、`15 y`、`19 z` 均为 i32 毫度每秒，除以 1000 得 °/s |
+| `06` / 3 | `11 door:u8` 0 未知、1 关、2 授权开、3 未授权开。`12 flags:u8` bit 0–4 依次为近距告警、门告警、蜂鸣器输出、待归零、读卡器在线。`13 seconds:u8` 剩余 0–4 秒 |
+| `07` / 2 | `11 source:u8` 1 实体、2 手机。`12 allowed:u8` 0 拒绝、1 命中名单 |
 | `05` / 5 | `11 source:u8`，0 默认、1 实测。 `12 leftX:u16`、`14 rightX:u16` 为触摸参考读数 |
 
 校验为 CRC-16/CCITT-FALSE。覆盖偏移 2 至负载末尾，排除帧头及 CRC。多项式 `0x1021`、初值 `0xFFFF`、输入输出均不反射、输出异或 `0x0000`。`123456789` 的校验值为 `0x29B1`。帧头字节可能出现在帧内，按长度与 CRC 验证候选帧。以下是固件生成的序号 5、时间 120 ms、距离 286 mm 示例。
@@ -229,12 +239,12 @@ A5 5A 01 02 03 05 00 78 00 00 00 00 1E 01 AD C6
 | --- | --- | --- |
 | 超声波测量有效性、距离 | MCU 按回波时序判定，后端解码 | 直接使用 `range.status` 和 `range.distanceMm`。界面可显示距离刻度，超声波当前上报单个传感器方向的距离 |
 | 姿态、零偏、静止与校准进度 | MCU 计算，后端解码及整理掉线状态 | 直接使用 `imu`、`imuBias` 和 `device.imuStatus` |
-| 异物过滤与人员入侵判定 | 当前演示取消使用 PIR。MCU 按有效距离 ≤30 cm 控制红灯 | 暂无 PIR 电平、人员入侵或告警字段。前端距离阈值可作本地预览 |
-| RFID 合法／非法刷卡、刷卡后 3–5 s 屏蔽和倒计时 | 待后续读卡协议与安防状态机 | 暂无 UID、鉴权结果或倒计时字段及枚举 |
-| 门开／关、合法／非法开门 | MCU 根据 IMU 相对转角和本地 **Test Auth** 演示授权判定。实际刷卡授权待接入 | 当前串口只发 IMU 角度，门状态和授权状态暂无遥测枚举 |
-| 红灯、绿灯、蜂鸣器状态 | MCU 在有效测距 ≤30 cm 或破门告警锁存时点亮红灯。破门告警同时驱动蜂鸣器，绿灯提示初始化完成 | 暂无 LED 或蜂鸣器实时字段。设备就绪可显示 `device.ready` |
+| 近距告警 | MCU 根据有效距离 ≤300 mm 判定 | `security.nearAlarm`。未使用 PIR，不推断人员身份 |
+| RFID 与授权 | MCU 匹配名单，关门且无门告警时授予 4 秒单次开门权限 | `lastCard.allowed` 表示名单结果，`security.authorizationSeconds` 为权限剩余时间 |
+| 门与告警 | MCU 在 15° 开门、8° 关门，按绝对值判定 | `security.doorState` 和 `doorAlarm` 分开显示。`needs_reference` 提示关门后手动归零 |
+| 指示灯与蜂鸣器 | MCU 控制 | 红灯按两种告警的逻辑或推导，绿灯无独立遥测，`buzzerActive` 为采样时输出 |
 
-上表中处于预留的控件可以显示「待接入」。前端本地推演仅适用于明确标记的演示或预览状态。当前串口协议和后端快照尚未发布这些安防状态。
+旧固件无扩展时两个字段均为 `null`。新帧持续到达且安防状态超过 1500 ms 未更新时清空 `security`。浏览器额外检查接收时间。串口没有数据时，Node 快照可能保留末次数据，客户端应核对 `receivedAt`。刷卡和蜂鸣器为快照，慢客户端可能错过中间事件。
 
 ## 6. 异常与断线行为
 

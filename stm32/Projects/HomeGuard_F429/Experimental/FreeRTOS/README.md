@@ -7,7 +7,7 @@
 | HomeGuard_RTOS_Debug | 文本，另启用 RTT 诊断 | 开启 | Objects/RTOS_Debug/HomeGuard_RTOS_Debug.hex |
 | HomeGuard_RTOS_Release | 二进制 | 关闭 | Objects/RTOS_Release/HomeGuard_RTOS_Release.hex |
 
-2026-12-12 两个目标通过编译，尚未上板。裸机 LVGL 保留作对照。新增帧 6 为安防状态，帧 7 为刷卡结果，接收端仍需适配。
+2026-12-12 两个目标通过编译，尚未上板。裸机 LVGL 保留作对照。新增帧 6 为安防状态，帧 7 为刷卡结果，网关、Android、Node 和 Web Serial 已适配。见 [诊断工具](../../../../../tools/rtt/README.md)。
 
 ## 运行和验证
 

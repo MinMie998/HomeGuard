@@ -1,5 +1,7 @@
 # HomeGuard F429
 
+当前分支优先用 [FreeRTOS 工程和上板步骤](Experimental/FreeRTOS/README.md)。Debug 支持 RTT 和 Test Auth，Release 关闭测试授权并在 PA9 发送二进制。以下裸机目标保留作对照，只有 RTOS 目标接入实际读卡与消息 06、07。
+
 STM32F429I-Discovery 安防课程工程。主线使用 [裸机 LVGL 固件](#lvgl-固件)，支持 HC-SR04 测距、30 cm 红灯告警、IMU 开门声光告警、触摸 LCD 和串口遥测。RC522 现有 SPI4 版本寄存器单测，正式读卡与授权待接入。PIR 已退出演示，独立测试仍保留。 [项目交接与验证结果](../../../docs/HANDOFF.md)
 
 ## 工程入口

@@ -2,7 +2,7 @@
 
 本目录包含完整的 **HomeGuard Android 原生应用**（Kotlin + Jetpack Compose，浅色精密铝风格），集成了三项核心能力：
 
-1. **NFC 虚拟门禁卡（Android HCE）**支持业主主卡 `A1 B2 C3 01`、备用门卡 `A1 B2 C3 02`、访客测试卡 `DE AD BE 01` 和自定义 4 字节虚拟卡号。App 已实现应用层 APDU 响应，STM32 侧的实际读卡和授权待接入。 [RFID 对接](../docs/RFID_HCE_HANDOFF.md)
+1. **NFC 虚拟门禁卡（Android HCE）**支持业主主卡 `A1 B2 C3 01`、备用门卡 `A1 B2 C3 02`、访客测试卡 `DE AD BE 01` 和自定义 4 字节虚拟卡号。App 已实现应用层 APDU 响应，STM32 RTOS 已接入单卡读卡和授权逻辑，真机待测。 [RFID 对接](../docs/RFID_HCE_HANDOFF.md)
 2. **ESP32-S3 实时监控**支持 ESP32 热点、局域网 IP 和本地演示 Mock。可在监控或联调页发起网关发现，找到设备后自动切换。配网页的 **在 HomeGuard App 中打开** 按钮用 `homeguard://connect?ip=<网关IP>` 将地址交给 App。
 3. **联调与应用内更新**包含 APDU 字节监视器、网关帧统计、APK 检查、下载线路测速与切换，以及系统安装入口。
 
@@ -82,7 +82,9 @@ Write-Host "Base64 已复制到剪贴板，请直接粘贴到 ANDROID_KEYSTORE_B
 | `connection.connected` | 布尔值，过去 1.5 秒内收到过有效 STM32 帧 |
 | `lastFrame` | `null` 或对象，`sequence` 为 uint16，`uptimeMs` 为 STM32 uint32 毫秒计数，`ageMs` 为网关收到帧后经过的毫秒数 |
 | `range` | `null` 或对象，`status` 为 `"valid"`、`"no_echo"`、`"out_of_range"`，`distanceMm` 为整数毫米或 `null` |
-| `imuStatus` | `"unknown"`、`"calibrating"`、`"ready"`、`"unavailable"` |
+| `imuStatus` | `"unknown"`、`"calibrating"`、`"ready"`、`"unavailable"`、`"needs_reference"`（关门后手动归零） |
+| `security` | `null` 或对象。`doorState` 取 unknown、closed、authorized、forced。`nearAlarm`、`doorAlarm`、`buzzerActive`、`needsReference`、`rfidOnline` 为布尔值。`authorizationSeconds` 为 0–4 整数秒 |
+| `lastCard` | `null` 或最近一次结果。`source` 为 physical 或 hce，`allowed` 为布尔值，`sequence` 为 u16，`uptimeMs` 为 u32 毫秒 |
 | `imu` | `null` 或对象，含布尔值 `calibrated`、整数 `calibrationPercent`（0–100）、布尔值或 `null` 的 `stationary` |
 | `imu.accelRaw`、`imu.gyroRaw` | 各为 `[x,y,z]`，有符号 int16 原始值。加速度约 16384 LSB/g，陀螺仪约 131 LSB/(°/s) |
 | `imu.anglesDeg` | `null` 或 `{roll,pitch,turn}`，数字单位度，分辨率 0.1°。未校准时为空 |
@@ -91,4 +93,4 @@ Write-Host "Base64 已复制到剪贴板，请直接粘贴到 ANDROID_KEYSTORE_B
 | `lastEvent` | `null` 或 `{code,sequence,uptimeMs}`，`code` 为 uint8，枚举见串口协议。断线期间可保留最近一条历史事件 |
 | `diagnostics` | `frames`、`badFrames`、`missingFrames`、`unknownFrames` 均为 uint32 累计计数。缺帧根据连续有效帧的序号估算 |
 
-STM32 UART 离线、MPU6050 读取失败或单项测量超时时，前端用 `null` 撤下对应读数。超声波无回波时仍有 `range.status = "no_echo"`。门、告警、授权、LED 和蜂鸣器状态由 STM32 管理，待它提供对应状态帧后再接入手机端。 [事件枚举和帧格式](../stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md)
+STM32 UART 离线、MPU6050 读取失败或单项测量超时时，前端用 `null` 撤下对应读数。超声波无回波时仍有 `range.status = "no_echo"`。安防快照来自 RTOS 扩展，1500 ms 未更新即过期。刷卡结果仅表示是否命中名单。授权以剩余秒数为准。蜂鸣器短响可能落在两次轮询之间。 [事件枚举和帧格式](../stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md)

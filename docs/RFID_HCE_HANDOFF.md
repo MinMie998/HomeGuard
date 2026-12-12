@@ -1,6 +1,6 @@
 # HomeGuard RC522 ↔ Android NFC HCE 对接交接文档
 
-本文档定义 STM32F429（MFRC522 SPI4）与 Android App（`HomeGuardHceService`）的门禁通信协议。Android APDU 已实现，主机单测已覆盖。STM32 目前可构建的 RC522 单测只读取 `VersionReg`。实体卡选卡、手机 ISO-DEP/APDU、白名单与 4 秒开门授权联动为待实施方案。 [RC522 单测](../stm32/Projects/HomeGuard_F429/ModuleTests/README.md#任务三-rfid) · [Android APDU 实现](../app/mobile/src/main/java/com/homeguard/app/nfc/ApduProtocol.kt)
+本文档定义 STM32F429（MFRC522 SPI4）与 Android App（`HomeGuardHceService`）的门禁通信协议。Android APDU 已实现，主机单测已覆盖。STM32 目前可构建的 RC522 单测只读取 `VersionReg`。RTOS 的 [reader.c](../stm32/Projects/HomeGuard_F429/Experimental/FreeRTOS/reader.c) 已接入单卡选卡、手机单块 APDU 与授权。仅支持名单中的 4 字节标识，最多响应 3 次 WTX。模拟 SPI 通过，仍待实卡和手机测试。固定卡号仅适合课程演示。 [RC522 单测](../stm32/Projects/HomeGuard_F429/ModuleTests/README.md#任务三-rfid) · [Android APDU 实现](../app/mobile/src/main/java/com/homeguard/app/nfc/ApduProtocol.kt)
 
 ---
 
@@ -55,7 +55,7 @@ Android HCE 手机在 ISO 14443-3 选卡时提供的 UID 可能变化。HomeGuar
 
 ---
 
-## 3. STM32 MFRC522 待实现的读卡流程
+## 3. STM32 MFRC522 读卡流程与联调参考
 
 现有 SPI4 底层见 [rfid_spi.c](../stm32/Projects/HomeGuard_F429/BSP/rfid_spi.c)。以下流程描述演示用单级选卡与手机 APDU，实体卡若返回级联标志还需完成后续级联选卡。
 
@@ -64,10 +64,10 @@ Android HCE 手机在 ISO 14443-3 选卡时提供的 UID 可能变化。HomeGuar
    * **`(SAK & 0x20) == 0`**。演示用实体 MIFARE 白卡或钥匙扣可按读到的物理 UID 比对白名单。
    * **`(SAK & 0x20) != 0`**。卡片支持 ISO 14443-4，Android HCE 走下一步的 ISO-DEP 激活和 APDU。
 3. **激活 ISO-DEP（`RATS`）**：
-   * 发送 2 字节 `E0 50`（FSD=64 字节，CID=0）+ MFRC522 硬件 `CRC_A`（`0xBC 0xA5`）。
+   * 发送 2 字节 `E0 50`（FSD=64 字节，CID=0）+ MFRC522 软件 `CRC_A`（`0xBC 0xA5`）。
    * 收到有效的 `ATS` 响应（首字节为长度 `TL`）即激活成功。
 4. **用 ISO 14443-4 I-Block 发送 `SELECT AID`**：
-   * 构造帧：`[PCB = 0x02] + [00 A4 04 00 07 F0 48 47 44 4F 4F 52 00]`（共 14 字节）+ 硬件 `CRC_A`。
+   * 构造帧：`[PCB = 0x02] + [00 A4 04 00 07 F0 48 47 44 4F 4F 52 00]`（共 14 字节）+ 软件 `CRC_A`。
    * 若需要发第二帧，将 `PCB` 在 `0x02` 与 `0x03` 之间翻转（Block Number toggle）。
    * 若手机因处理耗时返回 `S-Block WTX`（首字节 `0xF2`，如 `F2 01`），按 ISO 14443-4 原样回发 `F2 <WTXM>` + `CRC_A` 并继续等待响应。
    * 收到 I-Block 响应：`[PCB]` + `[01 CardType UID0 UID1 UID2 UID3 90 00]`（总计 9 字节，不含 CRC）。

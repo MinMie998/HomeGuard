@@ -1,5 +1,7 @@
 # HomeGuard ESP32-S3 网关
 
+RTOS 分支支持消息 06、07，`GET /api/state` 新增可空的 `security` 和 `lastCard`，见 [字段定义](../app/README.md#手机端与-esp32-s3-对接-api-规范)。自动回退热点在原网络恢复后延迟关闭。长按 BOOT 的手动入口保留到配网成功。试连失败后保存原配置，`phase=failed` 表示试连结果，`ip` 可显示原网络恢复后的地址。
+
 网关通过 UART1 接收 F429 遥测，再通过 Wi-Fi 提供手机和电脑可读取的 JSON。STM32 负责本地采样、告警和界面。手机可通过 ESP32 自带的网页完成配网。遥测接口目前只读，ESP32 向 STM32 回传 Wi-Fi 状态和手机控制命令仍待实现。 [项目交接与真机验收](../docs/HANDOFF.md)
 
 ## 接线

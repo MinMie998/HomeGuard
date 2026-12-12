@@ -1,5 +1,7 @@
 # HomeGuard
 
+本分支用于 [FreeRTOS 双板联调](stm32/Projects/HomeGuard_F429/Experimental/FreeRTOS/README.md)。先用 Debug 观察 [RTT 诊断](tools/rtt/README.md)，再用 Release 接电脑上位机。裸机工程保留作对照。实板验收进度见 [交接记录](docs/HANDOFF.md)。
+
 基于 STM32F429I-Discovery 的课程安防项目。STM32 负责超声波测距、IMU 门状态、声光告警和板载 LVGL 界面。电脑通过串口接收遥测。ESP32-S3 网关可通过 Wi-Fi 向手机提供实时读数。
 
 首次接手先看 [项目交接](docs/HANDOFF.md)，里面有各组件的构建命令、验证记录和实机验收顺序。AI 协作入口见 [AGENTS.md](AGENTS.md)。
