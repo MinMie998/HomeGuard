@@ -1,68 +1,79 @@
-# 彩色终端｜录下来，再找卡顿发生在哪
+# 彩色终端 TUI｜共用工程架构与打包清单
 
-[GitHub 源码总索引](https://github.com/MinMie998/HomeGuard/tree/main/desktop) · [上位机选型](./desktop.md) · [通信协议](./protocol.md)
+[上位机总架构](./desktop.md) · [Node 共用后端](./backend.md) · [GitHub 目录](https://github.com/MinMie998/HomeGuard/tree/main/desktop/backend/src/cli)
 
-[HomeGuard.cmd](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/HomeGuard.cmd) · [菜单](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/menu.ts#L186-L228) · [数据源](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/inputs.ts#L12-L113) · [主循环与快捷键](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/main.ts#L116-L168) · [统计](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/model.ts#L138-L220) · [界面](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/view.ts#L59-L88) · [打包](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/packaging/build.mjs#L56-L75)
+## 一、架构定位
 
-![彩色终端 demo 的 ANSI 输出排版](./images/terminal0.png)
+- 彩色终端（TUI）**不是独立仓库或独立 `package.json` 工程**，而是与 [Node 共用后端](./backend.md) **共用 `desktop/backend/` 工程**。
+- 它直接复用上层 `src/protocol.ts`、`src/source.ts`、`src/telemetry.ts` 处理串口与 v1 帧，在 `src/cli/` 下扩展了多主题 ANSI 仪表盘、RTT 性能流诊断、F8 卡顿时间窗标记、JSONL 录制与离线回放，并支持打包为单文件 Windows x64 `HomeGuard.exe`。
 
-## 先跑一次能得到已知结果的录制
+![彩色终端 ANSI 输出界面](./images/terminal0.png)
 
-Windows 推荐 Node 24。仓库根双击 `desktop/HomeGuard.cmd` 可以直接进入菜单。也可以按以下步骤从源码编译。这个练习使用模拟 RTT，不要求开发板。最后一次录制会随新录制变化，复盘时也可以把 last 换成具体的 events.jsonl 文件路径。
+## 二、参与编译与打包的文件清单
+
+### 1. 源码编译（`npm run build` / `tsc`）
+
+```text
+desktop/
+├── HomeGuard.cmd                    【启动脚本】双击自动检查依赖、tsc 编译并进入交互菜单
+├── menu.ps1                         【兼容脚本】转发到 HomeGuard.cmd
+└── backend/
+    ├── package.json & tsconfig.json 【共用构建配置】
+    └── src/
+        ├── protocol.ts              【复用后端】v1 帧解析与 CRC16 校验
+        ├── source.ts                【复用后端】串口打开、重连与模拟源
+        ├── telemetry.ts             【复用后端】状态快照合并
+        └── cli/                     【TUI 专属 6 个源文件】
+            ├── main.ts              主入口（编译为 dist/cli/main.js）、主循环、快捷键、录制/回放
+            ├── menu.ts              交互式启动菜单（1–8 入口）
+            ├── inputs.ts            多输入源适配（串口 / HTTP / RTT / 模拟数据）
+            ├── model.ts             RTT 20 字节记录拆包、F8 前后 5 秒统计与慢样本判定
+            ├── view.ts              多套 ANSI 配色主题、实时面板与中文对齐渲染
+            └── platform.ts          会话目录定位（源码模式 vs EXE 模式）与 SEA 资源释放
+```
+
+### 2. 单文件 EXE 打包管线（`npm run pack:win`）
+
+由 [desktop/backend/packaging/build.mjs](https://github.com/MinMie998/HomeGuard/blob/main/desktop/backend/packaging/build.mjs) 串联完成（要求 Windows x64）：
+
+| 步骤 | 输入文件 / 资源 | 工具 | 中间或最终产物 |
+|---|---|---|---|
+| 1. TS 编译 | `desktop/backend/src/**/*.ts` | `tsc -p tsconfig.json` | `desktop/backend/dist/cli/main.js` 等 |
+| 2. JS 打包 | `dist/cli/main.js` + 运行依赖 | `esbuild`（CJS bundle） | `desktop/backend/dist/windows/app.cjs` |
+| 3. SEA 封装 | `app.cjs` + `serialport.node`（x64 预编译原生插件）+ `tools/rtt/start.ps1` + `NOTICE.txt` | `node-win-x64` (`--build-sea`) | `desktop/dist/HomeGuard.exe` + `HomeGuard.exe.sha256` |
+
+## 三、启动方式与 8 个模式入口
+
+- **一键菜单**：直接双击仓库内的 `desktop/HomeGuard.cmd`。
+- **源码命令行**：在 `desktop/backend` 执行 `npm.cmd run tui -- <模式>`。
+- **独立 EXE**：打包后直接运行 `desktop/dist/HomeGuard.exe`。
+
+| 菜单编号 | 命令行模式 | 数据来源与用途 |
+|---|---|---|
+| `1` / `2` | `demo` / `demo-rtt` | 模拟串口快照或模拟 RTT 性能流（无硬件体验与录制测试） |
+| `3` | `rtt` | 连接板端 RTT 诊断流（需 Debug 固件、ST-LINK、OpenOCD 与 PowerShell 7；菜单可自动拉起本机 9090 服务） |
+| `4` | `serial COM5` | 直接打开二进制串口（勿与网页 Web Serial 同时占用） |
+| `5` | `http http://127.0.0.1:8787` | 轮询 [Node 共用后端](./backend.md) `/api/state`，适合与网页端同屏观察 |
+| `6` / `7` / `8` | `replay last` / `analyze last` / 打开目录 | 原速回放上次录制、快速统计长记录、打开会话目录 |
+
+### 常用快捷键
+`1–4` 切换页面 · 方向键切分组 · `T` 切换主题（`5–8` 直选）· `Space` 冻结画面（后台录制不中断）· `F8` 标记卡顿窗口（前后各 5 秒）· `Esc` 返回菜单 · `Q` 退出。
+
+![彩色终端霓虹主题效果](./images/terminal3.png)
+
+## 四、无硬件验证与打包命令
 
 ```powershell
 Set-Location desktop/backend
 npm.cmd ci
 npm.cmd run build
+
+# 录制 5 秒模拟 RTT 并做统计分析
 npm.cmd run tui -- demo-rtt --duration 5 --record
 npm.cmd run tui -- analyze last
-npm.cmd run tui -- replay last
+
+# 打包 Windows x64 单文件 EXE（输出到 desktop/dist/HomeGuard.exe）
+npm.cmd run pack:win
 ```
 
-先找报告里的 34 ms。打开 [模拟数据发生器](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/inputs.ts#L41-L66)，它在一组 50 次采样的第 43 次故意延长间隔。`tick += i === 42 ? 34 : 20` 产生这条读数，所以它只验证工具能发现慢样本。实板结论要用自己的 RTT 记录。
-
-## 不同入口共用同一套显示
-
-| 菜单 | 命令行模式 | 数据怎么进入界面 |
-|---|---|---|
-| 1 / 2 | demo、demo-rtt | 串口快照或 20 字节模拟性能记录 |
-| 3 | rtt | 配合 Debug、ST-LINK、OpenOCD 和 PowerShell 7。菜单代启服务，直接用 rtt 需要已监听本机 9090 |
-| 4 | serial COM5 | 直接打开二进制串口。不要同时开网页直连 |
-| 5 | http http://127.0.0.1:8787 | 每约 400 ms 读取一次 /api/state，错误后约 1 秒再试 |
-| 6 / 7 / 8 | replay last、analyze last、打开目录 | 原速重放、静态统计、查看记录文件 |
-
-[串口与 demo](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/inputs.ts#L12-L36) 产生 state，[RTT 解码器](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/model.ts#L48-L80) 把二进制拆成时间、序号和指标。[accept](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/main.ts#L116-L127) 同时喂给统计对象和录制文件。JSONL 每行一个事件，录制写入积压超过 4 MiB 会停止。
-
-```ts
-at = e.host_ms;
-monitor.add(e);
-if (out) {
-  out.write(JSON.stringify(e) + "\n");
-  // 磁盘积压检查见源码
-}
-```
-
-## 按空格时，为什么记录还在增长？
-
-[按键处理](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/main.ts#L148-L168) 冻结的是显示快照。[draw](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/main.ts#L128-L146) 选择 frozen.data 或实时 monitor。接收和写文件仍然使用原对象。暂停时切换主题，看到的就是同一组数据。
-
-```ts
-frozen = frozen
-  ? undefined
-  : { data: structuredClone(monitor), time: fromFile ? Math.max(now(), at) : now() };
-```
-
-1–4 切页面，方向键换组，T 循环主题，5–8 直选，空格冻结，F8 标记，Esc 返回。想调整配色先看 [主题表](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/view.ts#L20-L50)，中文对齐看 [显示宽度](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/view.ts#L4-L19)。下图和上图来自同一个终端渲染器的模拟输出。
-
-![霓虹主题 ANSI 输出排版](./images/terminal3.png)
-
-## 怎样定位一段卡顿？
-
-1. 运行 `npm.cmd run tui -- demo-rtt --record`。等待 5 秒，按 F8，再等 5 秒按 Q。标记记录的是电脑端 host_ms。
-2. [mark 分支](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/model.ts#L138-L150) 把最近 5 秒的 RTT 数据加入统计窗口，[后续输入](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/model.ts#L190-L202) 再把之后 5 秒的数据追加进去。普通串口快照没有同等粒度的任务耗时。
-3. [IMU 间隔计算](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/model.ts#L205-L215) 只比较同一 session 的相邻样本。无符号差值处理计数回绕，超过 30 ms 就记为慢样本。序号缺口也会拉大观测间隔，不能直接判定传感器漏采。
-4. [replay 和 analyze](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/main.ts#L182-L201) 都逐行解析 JSONL。只有 replay 按 host_ms 等待，所以 analyze 可快速汇总长记录。
-
-## EXE 和录制放在哪里
-
-在 desktop/backend 使用 Node 24.21 的 Windows x64 环境运行 `npm.cmd run pack:win`。构建会下载打包依赖。输出 `desktop/dist/HomeGuard.exe` 与 SHA256 文件。独立 EXE 的会话在 `%LOCALAPPDATA%\HomeGuard\sessions`，源码模式在 `desktop/backend/sessions`。切换运行方式后请传入完整回放路径。目录选择见 [platform.ts](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/platform.ts#L8-L14)。
+> **录制会话保存位置**：源码模式存在 `desktop/backend/sessions/`；独立 `HomeGuard.exe` 存在 `%LOCALAPPDATA%\HomeGuard\sessions\`（见 [platform.ts](https://github.com/MinMie998/HomeGuard/blob/main/desktop/backend/src/cli/platform.ts)）。

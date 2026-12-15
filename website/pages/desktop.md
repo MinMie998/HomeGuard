@@ -1,72 +1,137 @@
-# 上位机源码导航
+# 电脑端上位机｜项目架构与目录结构
 
-**先看板子正在发什么。** 如果串口助手能读到以 HG1 开头的行，用 C#。如果数据头是 A5 5A，用 Web Serial、终端的 serial 模式或 Node 后端。只有开机日志时，先确认固件支持哪一种格式。
+[GitHub · 打开 desktop 目录](https://github.com/MinMie998/HomeGuard/tree/main/desktop) · <a href="./demo/index.html" target="_blank" rel="noopener">在线体验 Web 沙盒 ↗</a> · [接口交接规范](https://github.com/MinMie998/HomeGuard/blob/main/docs/BACKEND_HANDOFF.md)
 
-[GitHub · 打开 desktop](https://github.com/MinMie998/HomeGuard/tree/main/desktop)　·　[源码快照](https://github.com/MinMie998/HomeGuard/tree/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop)　·　<a href="./demo/index.html" target="_blank" rel="noopener">网页沙盒 ↗</a>
+`desktop/` 目录下共有 **3 款电脑端上位机** 与 **1 个共用后端**。它们按协议和用途分层组织：轻量文本看数用独立 C# 程序，图形仪表盘用纯静态 Web 前端，多窗口共享串口与高频录制由同一个 Node/TypeScript 工程统一承接。
 
-## 源码快速跳转
-
-点击工具名看编译教程，点击中间的处理步骤直接定位 GitHub 对应行。以下链接固定在同一个源代码版本，后续分支改动不会挪动行号。
-
-| 工具与教程 | 输入 | GitHub · 从输入跟到画面 | 入口与构建 |
-|---|---|---|---|
-| [C# 监视器](./monitor.md) | HG1 文本 | [分行](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/monitor/Monitor.cs#L99-L108) → [校验字段](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/monitor/Monitor.cs#L14-L23) → [绘制窗口](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/monitor/Monitor.cs#L121-L159) | [build.ps1](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/monitor/build.ps1) · [sample.txt](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/monitor/sample.txt) |
-| [Web 图形端](./web.md) | 沙盒 / v1 / SSE | [串口拆帧](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/frontend/js/transport.js#L188-L250) → [同步状态](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/frontend/js/store.js#L493-L565) → [逐帧绘制](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/frontend/js/app.js#L746-L767) | [start_ui.bat](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/frontend/start_ui.bat) · [index.html](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/frontend/index.html) |
-| [Node 后端](./backend.md) | v1 → HTTP / SSE | [串口重连](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/source.ts#L63-L84) → [校验帧](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/protocol.ts#L219-L268) → [合并](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/telemetry.ts#L97-L161) → [推送](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/http.ts#L13-L44) | [server.ts](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/server.ts) · [package.json](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/package.json) |
-| [彩色终端](./terminal.md) | v1 / HTTP / RTT / JSONL | [输入](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/inputs.ts#L12-L36) → [录制](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/main.ts#L116-L140) → [统计](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/model.ts#L138-L188) → [显示](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/view.ts#L59-L88) | [HomeGuard.cmd](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/HomeGuard.cmd) · [build.mjs](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/packaging/build.mjs) |
-
-## 沿着 123 mm 读一次代码
-
-把一个挡板放在 12.3 cm 处。假设此时门处于关闭状态，近距红灯亮，蜂鸣器没有响。三款工具显示的是同一场景，但各自拿到的数据粒度不同。
-
-**文本端** 收到一整行。监视器提取第一个整数 123，显示时除以 10。标志值 1 的最低位告诉它近距告警成立。
+## 一、整体架构与共用关系
 
 ```text
-HG1,123,2,3,1,1,0,0
+                         STM32F429 (PA9 串口 / RTT)
+                    ┌──────────────────┴──────────────────┐
+                    │ 文本 HG1 (115200 8N1)                │ 二进制 v1 (A5 5A) / RTT
+                    ▼                                     ▼
+        ┌───────────────────────┐            ┌─────────────────────────────┐
+        │   1. C# 串口监视器     │            │    3. Node 共用后端工程      │
+        │   desktop/monitor/    │            │    desktop/backend/         │
+        │   (完全独立，不依赖Node)│            │  ┌───────────────────────┐  │
+        └───────────────────────┘            │  │ src/*.ts 共用核心与服务│  │
+                                             │  │ 串口拆帧 · 状态合并    │  │
+                                             │  │ HTTP /api/state & SSE │  │
+                                             │  └─────┬───────────┬─────┘  │
+                                             │        │           │ 直接复用│
+                                             │   SSE  │           ▼        │
+                                             │        │  ┌──────────────┐  │
+                                             │        │  │ src/cli/*.ts │  │
+                                             │        │  │ 4. 彩色终端  │  │
+                                             │        │  │ TUI (可打包) │  │
+                                             │        │  └──────────────┘  │
+                                             └────────┼────────────────────┘
+                                                      ▼
+                                        ┌───────────────────────────┐
+                                        │   2. Web 图形端上位机      │
+                                        │   desktop/frontend/       │
+                                        │ 沙盒 / Web Serial / SSE   │
+                                        └───────────────────────────┘
 ```
 
-**二进制端** 至少用两帧描述这里的距离与门状态。下面是构造的测试向量，可以在 [测试源文件](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/test/walkthrough.test.mjs#L7-L11) 中找到。转角另由 03 帧给出，这两帧不能还原角度或静音位。
+- **什么时候选哪款？**
+  - 板子发 **`HG1` 文本行**（Keil `HomeGuard_LVGL` 目标）→ 用 **[C# 串口监视器](./monitor.md)**。
+  - 板子发 **`A5 5A` 二进制 v1**（Keil `HomeGuard_LVGL_Binary` 目标）→ 看雷达/3D 姿态/波形用 **[Web 图形端](./web.md)**；做 RTT/串口录制回放与卡顿统计用 **[彩色终端](./terminal.md)**。
+  - **多窗口同时看同一个 COM 口** → 先启动 **[Node 共用后端](./backend.md)** 独占串口，Web 端接后端 SSE、彩色终端选菜单 5（HTTP 模式）。
+
+## 二、`desktop/` 完整目录结构
 
 ```text
-A5 5A 01 02 03 01 00 4C 04 00 00 00 7B 00 56 20
-A5 5A 01 06 03 02 00 B0 04 00 00 01 01 00 04 F1
+desktop/
+├── HomeGuard.cmd                    Windows 一键启动彩色终端菜单（自动安装依赖 + tsc 编译）
+├── menu.ps1                         旧入口兼容脚本（转发到 HomeGuard.cmd）
+├── README.md                        电脑端总索引
+├── dist/                            本地编译输出目录（Git 忽略）
+│   ├── HomeGuardMonitor.exe         C# 监视器编译产物
+│   └── HomeGuard.exe                彩色终端单文件打包产物（附 .sha256）
+│
+├── monitor/                         【1. C# 串口监视器 · 独立工程】
+│   ├── Monitor.cs                   唯一参与编译的 C# 源码（串口 + HG1 + WinForms + 自测）
+│   ├── build.ps1                    构建脚本（调用系统 .NET 4.x csc.exe，无 .sln/.csproj）
+│   ├── sample.txt                   离线自测样例（不参与编译）
+│   └── README.md                    目录说明
+│
+├── frontend/                        【2. Web 图形端 · 纯静态原生前端，零编译】
+│   ├── index.html                   页面入口，按顺序加载 js/ 下 8 个脚本
+│   ├── styles.css                   界面样式表
+│   ├── start_ui.bat                 启动本机静态服务 http://localhost:5173
+│   ├── README.md                    目录说明
+│   └── js/
+│       ├── store.js                 状态模型与历史曲线缓存
+│       ├── audio.js                 浏览器告警提示音
+│       ├── transport.js             Web Serial 拆帧 + 后端 SSE 订阅
+│       ├── radar25d.js              2.5D 超声波雷达画布
+│       ├── imu3d.js                 3D 门体姿态投影画布
+│       ├── charts.js                实时多通道波形示波器
+│       ├── simulator.js             无硬件本地沙盒发生器
+│       └── app.js                   主控制器与界面交互
+│
+└── backend/                         【3. Node 共用后端 + 4. 彩色终端 TUI 共用工程】
+    ├── package.json                 构建、运行、打包、测试脚本
+    ├── package-lock.json            依赖锁文件
+    ├── tsconfig.json                TypeScript 编译配置（src/**/*.ts -> dist/）
+    ├── README.md                    后端接口说明
+    ├── TUI.md                       彩色终端操作说明
+    ├── src/
+    │   ├── protocol.ts              【共用】v1 二进制帧解码与 CRC16 校验
+    │   ├── source.ts                【共用】串口管理、断线重连与模拟源
+    │   ├── telemetry.ts             【共用】快照合并与状态订阅总线
+    │   ├── http.ts                  【后端】HTTP /api/state 与 SSE /api/events
+    │   ├── server.ts                【后端】独立服务启动入口（dist/server.js）
+    │   ├── index.ts                 【共用】模块导出入口
+    │   ├── web-serial.ts            【辅助】Web Serial 适配模块
+    │   └── cli/                     【4. 彩色终端 TUI】
+    │       ├── main.ts              TUI 入口、主循环、快捷键、录制与回放
+    │       ├── menu.ts              8 模式交互菜单
+    │       ├── inputs.ts            多数据源接入（串口 / HTTP / RTT / 模拟）
+    │       ├── model.ts             RTT 拆包、F8 标记窗与统计模型
+    │       ├── view.ts              多主题 ANSI 面板绘制
+    │       ├── platform.ts          会话目录选择与 SEA 资源释放
+    │       └── README.md            CLI 模块说明
+    ├── packaging/
+    │   ├── build.mjs                Windows 单文件 EXE 打包脚本（esbuild + Node SEA）
+    │   ├── package.json             打包依赖（esbuild、node-win-x64）
+    │   └── package-lock.json        打包锁文件
+    └── test/                        回归测试（不参与构建产物）
+        ├── telemetry.test.mjs       后端协议与快照测试
+        ├── tui.test.mjs             终端统计与回放测试
+        └── walkthrough.test.mjs     跨端统一测试向量
 ```
 
-| 偏移 | 第一帧 | 第二帧 | 怎么读 |
-|---|---|---|---|
-| 3 | 02 | 06 | 测距、安防 |
-| 5–6 | 01 00 | 02 00 | 小端序号 1、2 |
-| 7–10 | 4C 04 00 00 | B0 04 00 00 | 设备运行到 1100、1200 ms |
-| 11–13 | 00 7B 00 | 01 01 00 | 有效、123 mm；门关、近距标志、授权 0 秒 |
-| 14–15 | 56 20 | 04 F1 | CRC 分别为 0x2056 和 0xF104 |
+## 三、各上位机编译 / 运行文件清单总览
 
-**上位机该怎么组合？** 第一帧到了，先更新距离。第二帧晚了 100 ms，只更新门状态和标志。如果把最新帧当成整个屏幕，第二帧就会擦掉刚画出来的距离。这正是 [TelemetryStore 按类型更新](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/telemetry.ts#L108-L134) 的用途。
+| 组件 | 架构关系 | 参与编译 / 运行的文件 | 构建脚本 / 工具 | 输出产物 / 启动入口 |
+|---|---|---|---|---|
+| **[C# 串口监视器](./monitor.md)** | 完全独立 | 仅 [Monitor.cs](https://github.com/MinMie998/HomeGuard/blob/main/desktop/monitor/Monitor.cs)（1 个文件） | [build.ps1](https://github.com/MinMie998/HomeGuard/blob/main/desktop/monitor/build.ps1)（系统 `csc.exe`） | `desktop/dist/HomeGuardMonitor.exe` |
+| **[Web 图形端](./web.md)** | 独立运行或接后端 SSE | [index.html](https://github.com/MinMie998/HomeGuard/blob/main/desktop/frontend/index.html) + `styles.css` + `js/` 下 8 个脚本 | **无需编译** | [start_ui.bat](https://github.com/MinMie998/HomeGuard/blob/main/desktop/frontend/start_ui.bat)（`localhost:5173`） |
+| **[Node 共用后端](./backend.md)** | 公共核心 + HTTP/SSE 服务 | `desktop/backend/src/*.ts`（7 个文件） | [tsconfig.json](https://github.com/MinMie998/HomeGuard/blob/main/desktop/backend/tsconfig.json) + `npm run build` | `desktop/backend/dist/server.js` |
+| **[彩色终端 TUI](./terminal.md)** | 与 Node 后端共用工程 | `src/cli/*.ts`（6 个）+ 复用上层 `src/*.ts`；打包另含 `serialport.node`、`tools/rtt/start.ps1` | 源码：`tsc`；打包：[build.mjs](https://github.com/MinMie998/HomeGuard/blob/main/desktop/backend/packaging/build.mjs)（`esbuild` + Node SEA） | 源码：[HomeGuard.cmd](https://github.com/MinMie998/HomeGuard/blob/main/desktop/HomeGuard.cmd)；独立包：`desktop/dist/HomeGuard.exe` |
 
-![网页沙盒运行画面](./images/web.png)
+![Web 图形端运行画面](./images/web.png)
 
-## 无硬件复现
+## 四、不要混淆的仓库内其他 PC 工具
 
-在仓库根目录打开 PowerShell。先准备 Node.js 24 和 npm。命令从锁文件安装依赖，在本机构建后加载真正的网页解码器、后端和终端渲染器。
+仓库里另外还有两处桌面程序，它们**不属于 `desktop/` 串口上位机**：
+- **[LVGL Windows 模拟器](./display.md)**（`stm32/Projects/HomeGuard_F429/PcSimulator/`）：用 CMake + Visual Studio 编译板端 LVGL 界面源码，用来在电脑上调试 240×320 屏幕 UI。
+- **[暖色玄关原型](./prototype.md)**（`simulator/`）：独立的视觉与交互实验原型。
+
+## 五、本机一键验证
 
 ```powershell
+# C# 监视器（无需 Node，需 Windows .NET Framework 4.x）
+.\desktop\monitor\build.ps1
+
+# Web 前端逻辑测试（仓库根目录）
+node --test tests/host_ui.test.mjs
+
+# Node 后端 + 彩色终端编译与测试
 Set-Location desktop/backend
 npm.cmd ci
-npm.cmd run build
-node --test test/walkthrough.test.mjs
+npm.cmd test
 ```
-
-测试名称以 `123 mm walkthrough` 开头。它把测距帧在第 8 字节后切开，第二次再把余下字节和安防帧拼起来。接着输入无回波、校验损坏的刷卡帧以及完整的新帧。通过时说明两套解码器能恢复同步，终端确实渲染过 12.3 cm。C# 有独立的 [样例回放](./monitor.md)，网页实际渲染可按 [开发者工具实验](./web.md) 检查。
-
-## 想改一处功能，先打开哪个文件？
-
-| 目标 | 改动入口 | 验证办法 |
-|---|---|---|
-| 距离保留两位小数 | [窗口](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/monitor/Monitor.cs#L145-L146)、[网页](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/frontend/js/app.js#L623-L632)、[终端](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/view.ts#L79-L82) | 只改格式化，协议仍用 mm，不会增加测量精度 |
-| 调整雷达或 3D 视角 | [雷达](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/frontend/js/radar25d.js#L211-L230)、[视角与投影](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/frontend/js/imu3d.js#L93-L110) | 同一段模拟数据下比较图形，检查数字没有改变 |
-| 图表断线后错误地掉到 0 | [采样入历史](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/frontend/js/store.js#L547-L566)、[波形绘制](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/frontend/js/charts.js#L215-L240) | 对照有效零值、无回波和没有第一帧三种状态 |
-| 改 F8 标记时间窗 | [标记前](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/model.ts#L138-L150)、[标记后](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/cli/model.ts#L190-L202) | 两边同时检查，运行 [tui.test.mjs](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/test/tui.test.mjs) |
-| 加一种消息类型 | [Node 类型表](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/protocol.ts#L10-L18)、[浏览器类型表](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/frontend/js/transport.js#L12-L20)、[快照](https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/backend/src/telemetry.ts#L97-L161) | 先写一条固定字节向量，再跑两端测试 |
-
-## 多窗口同时观察
-
-一个实际 COM 口一次只交给一个进程。需要两端同时看，让 [Node 后端](./backend.md) 打开串口，网页选后端 SSE，终端选菜单 5。单独启动两个模拟器时，它们各自生成数据，不要求数值同步。
