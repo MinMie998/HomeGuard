@@ -1,6 +1,6 @@
 # 开发手记 02｜从接入传感器到多端联调
 
-<a href="./history.html" target="_blank" rel="noopener">打开双工具完整对话回放与架构深解 ↗</a> · 接续[第一篇：建工程与触摸校准](./journal.md)。本篇聚焦传感器接入、双目标通信、Web/TUI/C# 三款电脑上位机、ESP32 网关与 Android App 的主线演进（已略去零碎接线与串口报错排查）。
+接续[第一篇：建工程与触摸校准](./journal.md)。本篇聚焦传感器接入、双目标通信、Web/TUI/C# 三款电脑上位机、ESP32 网关与 Android App。全项目阶段摘要见[开发过程总览](./journey.md)，按时间查询原始问答见[对话档案](https://minmie998.github.io/HomeGuard/history.html)。
 
 ## 01　读到了六轴数据，门到底开了多少度？
 

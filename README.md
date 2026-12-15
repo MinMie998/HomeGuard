@@ -6,7 +6,7 @@
 
 ## 上位机快速跳转
 
-[GitHub 源码导航](desktop/README.md) · [从 123 mm 到 12.3 cm](https://minmie998.github.io/HomeGuard/desktop.html) · [交互式协议实验](https://minmie998.github.io/HomeGuard/protocol.html) · [开发对话回放](https://minmie998.github.io/HomeGuard/history.html)
+[GitHub 源码导航](desktop/README.md) · [从 123 mm 到 12.3 cm](https://minmie998.github.io/HomeGuard/desktop.html) · [交互式协议实验](https://minmie998.github.io/HomeGuard/protocol.html) · [项目开发过程总结](https://minmie998.github.io/HomeGuard/journey.html) · [原始对话档案](https://minmie998.github.io/HomeGuard/history.html)
 
 | 我想做什么 | 从这里打开代码 | 编译与实验 |
 |---|---|---|

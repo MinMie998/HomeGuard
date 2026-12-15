@@ -1,6 +1,6 @@
 # 开发手记 01｜从创建 Keil 工程到点准九宫格
 
-<a href="./history.html" target="_blank" rel="noopener">打开双工具完整对话回放与架构深解 ↗</a>　按时间线查看 Codex 与 Antigravity 完整协作过程、执行动作与交付产物。
+本篇记录工程起步和触摸校准的细节。全项目阶段摘要见[开发过程总览](./journey.md)，按时间查询原始问答见[对话档案](https://minmie998.github.io/HomeGuard/history.html)。
 
 第一次让我觉得这个工程能继续做下去的，是我能指着一块小方格说，**我点的是这里，板子认出来的也是这里。**
 
