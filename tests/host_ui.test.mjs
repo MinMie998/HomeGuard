@@ -109,3 +109,52 @@ test("a late Web Serial chooser cannot replace a newer SSE connection", async ()
   assert.equal(staleClosed, 1);
   assert.equal(element("btn-connect-serial").disabled, false);
 });
+
+test("RTOS 安防与刷卡分片、非法枚举、状态过期及重启", () => {
+  const { window } = load(["transport", "store"]);
+  const store = new window.HomeGuardTransport.LocalTelemetryStore("web_serial");
+  store.setConnection(true);
+  const bytes = Buffer.from("a55a01031a01000a00000000000000000000000000000000000000000000000000000000000d35a55a010603020014000000031e00418ea55a01070203001e0000000200ebe2a55a010603040028000000040000c37a", "hex");
+  store.push(bytes.subarray(0, 48));
+  store.push(bytes.subarray(48));
+  const snap = store.snapshot || store.data;
+  assert.equal(snap.device.imuStatus, "needs_reference");
+  assert.equal(snap.security.doorState, "forced");
+  assert.equal(snap.lastCard.source, "hce");
+  assert.equal(snap.lastCard.allowed, false);
+  assert.equal(snap.diagnostics.badFrames, 1);
+  const ui = window.HomeGuardStore;
+  ui.setMode("web_serial");
+  ui.applyTelemetrySnapshot(snap, 10);
+  assert.equal(ui.state.derived.doorState, "forced_open");
+  assert.equal(ui.state.derived.buzzerOn, true);
+  assert.equal(ui.state.rfidState, "invalid");
+  store.push(Buffer.from("a55a0102030500f005000001000095ba", "hex"));
+  assert.equal((store.snapshot || store.data).security, null);
+  store.push(Buffer.from("a55a01010100000000000001ad32", "hex"));
+  assert.equal((store.snapshot || store.data).lastCard, null);
+});
+
+test("名单命中不等于授权，蜂鸣器停顿仍显示告警模式", () => {
+  const { window } = load(["transport", "store"]);
+  const store = new window.HomeGuardTransport.LocalTelemetryStore("web_serial");
+  const ui = window.HomeGuardStore;
+  store.setConnection(true);
+  ui.setMode("web_serial");
+  function update(hex) {
+    store.push(Buffer.from(hex, "hex"));
+    const snap = store.snapshot || store.data;
+    ui.applyTelemetrySnapshot(snap, 10);
+    return snap.lastCard;
+  }
+  const blocked = update("a55a010603010001000000011200d4c6a55a0107020200020000000105a9b1");
+  assert.equal(blocked.allowed, true);
+  assert.equal(blocked.result, "alarm");
+  assert.equal(ui.state.derived.buzzerOn, true);
+  assert.notEqual(ui.state.rfidState, "valid");
+  assert.equal(update("a55a01070203000300000002010da6").result, "unknown");
+  assert.notEqual(ui.state.rfidState, "valid");
+  assert.equal(update("a55a01060304000400000001100459eea55a0107020500050000000202449b").result, "granted");
+  assert.equal(ui.state.rfidState, "valid");
+  assert.equal(ui.state.derived.buzzerOn, false);
+});

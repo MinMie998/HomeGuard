@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "name": "homeguard-packaging",
+  "type": "module",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "node-win-x64": "26.15.0"
+  }
+}

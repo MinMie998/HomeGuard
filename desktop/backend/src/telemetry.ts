@@ -1,5 +1,5 @@
 import { DeviceEvent, FrameDecoder, PROTOCOL_VERSION } from "./protocol.js";
-import type { Axis3, DecoderStats, ImuReading, RangeReading, TouchCalibration } from "./protocol.js";
+import type { SecurityReading, CardReading, Axis3, DecoderStats, ImuReading, RangeReading, TouchCalibration } from "./protocol.js";
 
 export type Source = "serial" | "web_serial" | "demo";
 
@@ -13,7 +13,7 @@ interface DeviceState {
   ready: boolean | null;
   lcdReady: boolean | null;
   touchReady: boolean | null;
-  imuStatus: "unknown" | "calibrating" | "ready" | "unavailable";
+  imuStatus: "unknown" | "calibrating" | "ready" | "unavailable" | "needs_reference";
 }
 
 interface Connection {
@@ -30,6 +30,8 @@ export interface TelemetrySnapshot {
   connection: Connection;
   device: DeviceState;
   lastFrame: Stamp | null;
+  security: (SecurityReading & Stamp) | null;
+  lastCard: (CardReading & Stamp) | null;
   range: (RangeReading & Stamp) | null;
   imu: (ImuReading & Stamp) | null;
   imuBias: { biasMdps: Axis3 } & Stamp | null;
@@ -60,6 +62,7 @@ export class TelemetryStore {
       range: null,
       imu: null,
       imuBias: null,
+      security: null, lastCard: null,
       touchCalibration: null,
       events: [],
       diagnostics: { frames: 0, unknownFrames: 0, ...this.decoder.diagnostics },
@@ -105,6 +108,12 @@ export class TelemetryStore {
     for (const frame of frames) {
       const stamp = { sequence: frame.sequence, uptimeMs: frame.uptimeMs, receivedAt };
       switch (frame.kind) {
+        case "security":
+          this.data = { ...this.data, security: { ...frame.reading, ...stamp } };
+          break;
+        case "card":
+          this.data = { ...this.data, lastCard: { ...frame.reading, ...stamp } };
+          break;
         case "event":
           this.applyEvent(frame.code, frame.name, stamp);
           break;
@@ -128,6 +137,15 @@ export class TelemetryStore {
           unknown++;
           break;
       }
+      const security = this.data.security;
+      if (security && ((frame.uptimeMs - security.uptimeMs) >>> 0) >= 1500) {
+        this.data = { ...this.data, security: null };
+      }
+      const status = this.data.device.imuStatus;
+      if (status === "calibrating" || status === "needs_reference") {
+        this.data = { ...this.data, device: { ...this.data.device,
+          imuStatus: this.data.security?.needsReference ? "needs_reference" : "calibrating" } };
+      }
       this.data = { ...this.data, lastFrame: stamp };
     }
 
@@ -145,7 +163,7 @@ export class TelemetryStore {
   private resetMeasurements(): void {
     this.data = {
       ...this.data, device: UNKNOWN_DEVICE, lastFrame: null,
-      range: null, imu: null, imuBias: null, touchCalibration: null,
+      range: null, imu: null, imuBias: null, touchCalibration: null, security: null, lastCard: null,
     };
   }
 
