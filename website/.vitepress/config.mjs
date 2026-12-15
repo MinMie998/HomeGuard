@@ -4,18 +4,29 @@ import { mkdirSync, copyFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const chapters = [
-  ['快速开始','start'],['手记 01 · 建工程与触摸校准','journal'],['手记 02 · 多端联调','integration'],['Keil 工程与接线','hardware'],
+  ['项目总览与架构','start'],['手记 01 · 建工程与触摸校准','journal'],['手记 02 · 多端联调','integration'],['Keil 工程与接线','hardware'],
   ['测距、门角与告警','firmware'],['LVGL 与模拟器','display'],
-  ['暖色玄关原型','prototype'],['串口协议实验室','protocol'],['三款电脑上位机','desktop'],['C# 串口监视器','monitor'],['Web 上位机','web'],['彩色终端','terminal'],['Node 后端','backend'],['ESP32 网关','wireless'],['Android App','android'],
+  ['暖色玄关原型','prototype'],['串口协议实验室','protocol'],['电脑端上位机架构','desktop'],['C# 串口监视器','monitor'],['Web 上位机','web'],['彩色终端','terminal'],['Node 后端','backend'],['ESP32 网关','wireless'],['Android App','android'],
   ['性能诊断与拓展','debug'],['构建与下载','downloads']
 ]
 export default defineConfig({
   lang:'zh-CN', title:'HomeGuard', description:'从 STM32F429 课程设计到多端安防系统',
   base:'/HomeGuard/', srcDir:'pages', outDir:'.vitepress/dist',
   themeConfig:{
-    nav:[{text:'开发指南',link:'/start'},{text:'上位机源码',link:'/desktop'},{text:'开发手记',link:'/journal'},{text:'协议实验室',link:'/protocol'},{text:'获取软件',link:'/downloads'}],
+    nav:[
+      {text:'项目总览',link:'/start'},
+      {text:'上位机架构',link:'/desktop'},
+      {text:'演进实录',link:'/history.html',target:'_blank',rel:'noopener'},
+      {text:'开发手记',link:'/journal'},
+      {text:'协议实验室',link:'/protocol'},
+      {text:'获取软件',link:'/downloads'}
+    ],
     socialLinks:[{icon:'github',link:'https://github.com/MinMie998/HomeGuard'}],
-    sidebar:chapters.map(([text,path])=>({text,link:'/'+path})),
+    sidebar:[
+      {text:'项目总览与架构',link:'/start'},
+      {text:'双工具演进实录 ↗',link:'/history.html',target:'_blank',rel:'noopener'},
+      ...chapters.slice(1).map(([text,path])=>({text,link:'/'+path}))
+    ],
     search:{provider:'local',options:{translations:{button:{buttonText:'搜索文档',buttonAriaLabel:'搜索文档'},modal:{noResultsText:'没有找到相关内容',resetButtonTitle:'清空',footer:{selectText:'选择',navigateText:'切换',closeText:'关闭'}}}}},outline:{label:'本页内容'},docFooter:{prev:'上一章',next:'下一章'},
     sidebarMenuLabel:'目录',returnToTopLabel:'回到顶部',darkModeSwitchLabel:'主题'
   },
