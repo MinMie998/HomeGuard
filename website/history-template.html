@@ -1,194 +1,1205 @@
-<!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HomeGuard · 项目演进与对话历史</title>
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HomeGuard · 项目演进与双工具协作实录</title>
 <style>
-*{box-sizing:border-box}
-:root{--bg:#f1f5fa;--paper:#fff;--soft:#f7f9fc;--ink:#152343;--dim:#536581;--line:#dce4f0;--accent:#4c46d9;--green:#087558;--mint:#edfbf6;--edge:#b2e7d6;--star:#a36100;--head:70px;--foot:66px}
-.dark{color-scheme:dark;--bg:#0c1424;--paper:#151f32;--soft:#1c2941;--ink:#edf2ff;--dim:#adbbd5;--line:#33425c;--accent:#bbb7ff;--green:#69e4bd;--mint:#12342f;--edge:#26554c;--star:#ffd08e}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 "Segoe UI","Microsoft YaHei",sans-serif}
-button,input,a{font:inherit;color:inherit}
-button,a{cursor:pointer;text-decoration:none}
-button,.btn,input{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600}
-button:hover,.btn:hover,summary:hover{color:var(--accent);border-color:var(--accent)}
-.primary,.selected,.selected:hover,.primary:hover{background:#4e47dc;color:white;border-color:#4e47dc}
-header,footer{position:fixed;background:var(--paper);display:flex;align-items:center;gap:9px;z-index:3;left:0;right:0;padding:0 22px}
-header{top:0;height:var(--head);border-bottom:1px solid var(--line)}
-header div{margin-right:auto;line-height:1.5}
-header strong{font-size:18px}
-small,.tag,aside{font-size:13px}
-small{display:block;color:var(--dim)}
-header small:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#12ba86;margin-right:7px}
-aside{position:fixed;top:var(--head);bottom:0;width:298px;background:var(--paper);border-right:1px solid var(--line);padding:16px;overflow:auto;z-index:2}
-h3{font-size:13px;margin:19px 0 7px;color:var(--dim)}
-aside h3:first-child{margin-top:0}
-.info,.stage,details,.answer,.result{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
-.info b{color:var(--accent)}
-.filters{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.filters button{padding:6px 0}
-input{width:100%;font-weight:400;padding:10px}
-.stage{display:flex;align-items:center;gap:4px;padding:8px 9px;margin-bottom:8px}
-.stage.active{border-color:var(--accent)}
-.stage button:first-child{flex:1;border:0;background:none;padding:0;text-align:left}
-.stage button:last-child{color:var(--accent);padding:3px 9px;background:var(--paper)}
-.stage small{font-size:11px;font-weight:400}
-main{margin:var(--head) 0 var(--foot) 298px;padding:20px 4vw 52px}
-.wrap{max-width:890px;margin:auto}
-summary{font-weight:600;cursor:pointer;font-size:14px}
-#overview{background:var(--paper);padding:13px 18px}
-#overview p{margin-bottom:0}
-h2{font-size:17px;margin:22px 0 14px;display:flex;align-items:center;gap:12px}
-h2:after{content:"";flex:1;height:1px;background:var(--line)}
-h2 span{font:600 12px monospace;color:var(--accent);letter-spacing:1px}
-.playing main{padding-bottom:65vh}article{scroll-margin-top:calc(var(--head) + 14px);margin-bottom:32px}
-.ask{margin:0 0 18px auto;max-width:82%;width:fit-content}
-.ask small{text-align:right}
-.bubble{width:fit-content;max-width:100%;margin:5px 0 5px auto;overflow-wrap:anywhere;background:linear-gradient(120deg,#554bea,#4339c4);color:white;padding:12px 18px;border-radius:16px 4px 16px 16px;box-shadow:0 5px 14px #4338ca20}
-.reply{display:flex;gap:12px}
-.avatar{background:var(--mint);color:var(--green);font-weight:700;border:1px solid var(--edge);border-radius:12px;text-align:center;line-height:34px;width:36px;flex:none;height:36px}
-.body{flex:1;min-width:0}
-.meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;margin-bottom:7px}
-.tag{color:var(--green);font-weight:600}
-.star{color:var(--star);font-size:12px}
-.answer{background:var(--paper);border-radius:4px 17px 17px 17px;padding:16px 19px;box-shadow:0 5px 18px #31427309;overflow-wrap:anywhere}
-.answer p{margin:0 0 12px}
-details{padding:9px 14px}
-ol{padding-left:22px;margin:6px 0 1px;font-size:14px}
-.result{background:var(--mint);border-color:var(--edge);font-size:14px;margin-top:11px}
-.result b{color:var(--green);display:block}
-a.more{font-size:13px;color:var(--accent);display:inline-block;margin-top:10px}
-.pics{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
-.ask .pics{justify-content:flex-end}.pics img{max-height:156px;max-width:100%;border-radius:8px;cursor:zoom-in;border:1px solid var(--line);object-fit:contain}
-dialog{border:0;padding:6px;border-radius:12px;background:var(--paper);max-width:95vw}
-dialog::backdrop{background:#000a}
-dialog img{display:block;max-width:90vw;max-height:80vh}
-footer{bottom:0;height:var(--foot);left:298px;border-top:1px solid var(--line)}
-footer small{margin-left:auto}
-#meter{position:absolute;left:0;top:-2px;height:3px;background:#6159ee}
-#menu{display:none}
-@media(max-width:900px){
-#menu{display:block}aside{display:none;max-width:91vw;box-shadow:6px 5px 20px #0002}aside.show{display:block}
-main{margin-left:0;padding:14px}footer{left:0}header,footer{padding:0 12px;gap:6px}
-header small,.avatar{display:none}header strong{font-size:15px}
-.ask{max-width:94%}.answer{padding:12px}
+:root{
+  --bg:#f1f5f9;
+  --surface:#ffffff;
+  --surface-2:#f8fafc;
+  --ink:#0f172a;
+  --ink-2:#334155;
+  --muted:#64748b;
+  --line:#e2e8f0;
+  --line-strong:#cbd5e1;
+  --primary:#4f46e5;
+  --primary-soft:#eef2ff;
+  --user-bg:linear-gradient(135deg,#4f46e5 0%,#4338ca 100%);
+  --codex:#059669;
+  --codex-soft:#ecfdf5;
+  --codex-line:#a7f3d0;
+  --ag:#4f46e5;
+  --ag-soft:#eef2ff;
+  --ag-line:#c7d2fe;
+  --amber:#d97706;
+  --amber-soft:#fffbeb;
+  --amber-line:#fde68a;
+  --shadow:0 4px 16px rgba(15,23,42,.06);
+  color-scheme:light;
 }
-@media(max-width:640px){
-body{font-size:14px}header strong{font-size:0}header strong:after{content:"HomeGuard";font-size:15px}
-#book{display:none}button,.btn{padding:7px;font-size:12px}footer small{font-size:11px}
-.meta{gap:5px}h2{font-size:15px}h2 span{letter-spacing:0}.bubble{padding:10px 13px}
+html[data-theme="dark"]{
+  --bg:#0b1120;
+  --surface:#131c2e;
+  --surface-2:#1a253b;
+  --ink:#f1f5f9;
+  --ink-2:#cbd5e1;
+  --muted:#94a3b8;
+  --line:#23314d;
+  --line-strong:#334669;
+  --primary:#818cf8;
+  --primary-soft:rgba(99,102,241,.18);
+  --user-bg:linear-gradient(135deg,#4f46e5 0%,#3730a3 100%);
+  --codex:#34d399;
+  --codex-soft:rgba(16,185,129,.16);
+  --codex-line:rgba(52,211,153,.35);
+  --ag:#818cf8;
+  --ag-soft:rgba(99,102,241,.18);
+  --ag-line:rgba(129,140,248,.36);
+  --amber:#fbbf24;
+  --amber-soft:rgba(245,158,11,.15);
+  --amber-line:rgba(251,191,36,.35);
+  --shadow:0 8px 24px rgba(0,0,0,.32);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font:14.5px/1.64 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  overflow:hidden;
+}
+a{color:var(--primary);text-decoration:none}
+a:hover{text-decoration:underline}
+code{
+  font:500 12.5px/1.4 Consolas,Monaco,monospace;
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  border-radius:5px;
+  padding:1px 5px;
+  word-break:break-word;
+}
+button,input{font:inherit}
+.app{display:flex;flex-direction:column;height:100vh;height:100dvh;width:100%}
+.topbar{
+  flex-shrink:0;
+  background:var(--surface);
+  border-bottom:1px solid var(--line);
+  padding:9px 14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  z-index:30;
+}
+.top-left{display:flex;align-items:center;gap:10px;min-width:0}
+.menu-btn{
+  display:none;
+  padding:5px 10px;
+  border-radius:9px;
+  border:1px solid var(--line-strong);
+  background:var(--surface-2);
+  color:var(--ink);
+  font-size:13px;
+  font-weight:650;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.brand-wrap{min-width:0}
+.brand-title{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand-sub{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.live-dot{width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block;flex-shrink:0}
+.top-acts{display:flex;align-items:center;gap:7px;flex-shrink:0;flex-wrap:wrap}
+.top-btn{
+  padding:5px 11px;
+  border-radius:999px;
+  border:1px solid var(--line-strong);
+  background:var(--surface-2);
+  color:var(--ink);
+  font-size:12.5px;
+  font-weight:650;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.top-btn:hover{border-color:var(--primary);color:var(--primary);text-decoration:none}
+a.top-btn.primary-link{background:var(--primary);border-color:var(--primary);color:#fff}
+a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
+
+.view-bar{
+  flex-shrink:0;
+  background:var(--surface);
+  border-bottom:1px solid var(--line);
+  padding:7px 14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.view-tabs{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:3px;
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  border-radius:12px;
+  flex-shrink:0;
+}
+.vtab{
+  padding:5px 12px;
+  border-radius:9px;
+  border:none;
+  background:transparent;
+  color:var(--ink-2);
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.vtab.is-active{background:var(--primary);color:#fff;box-shadow:0 2px 8px rgba(79,70,229,.24)}
+.tech-anchors{display:flex;align-items:center;gap:6px;overflow-x:auto;min-width:0;scrollbar-width:none}
+.tech-anchors::-webkit-scrollbar{display:none}
+.tech-anchors[hidden]{display:none}
+.anchor-pill{
+  padding:4px 10px;
+  border-radius:999px;
+  border:1px solid var(--line);
+  background:var(--surface-2);
+  color:var(--ink-2);
+  font-size:12px;
+  font-weight:650;
+  cursor:pointer;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.anchor-pill:hover{border-color:var(--primary);color:var(--primary)}
+
+.workspace{flex:1;min-height:0;display:flex;position:relative}
+.sidebar{
+  width:296px;
+  flex-shrink:0;
+  background:var(--surface);
+  border-right:1px solid var(--line);
+  display:flex;
+  flex-direction:column;
+  overflow-y:auto;
+  padding:14px;
+  gap:14px;
+}
+.sidebar[hidden],.chat-pane[hidden],.top-btn[hidden],.menu-btn[hidden]{display:none}
+.side-block-title{font-size:12px;font-weight:750;color:var(--muted);letter-spacing:.3px;margin-bottom:7px}
+.meta-box{
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:10px 11px;
+  font-size:12px;
+  color:var(--ink-2);
+  display:grid;
+  gap:5px;
+}
+.filter-pills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.fpill{
+  padding:6px 8px;
+  border-radius:10px;
+  border:1px solid var(--line);
+  background:var(--surface-2);
+  color:var(--ink-2);
+  font-size:12.5px;
+  font-weight:650;
+  cursor:pointer;
+  text-align:center;
+}
+.fpill.is-active{background:var(--primary);border-color:var(--primary);color:#fff}
+.search-box{
+  width:100%;
+  padding:8px 11px;
+  border-radius:10px;
+  border:1px solid var(--line-strong);
+  background:var(--surface-2);
+  color:var(--ink);
+  font-size:13px;
+}
+.phase-nav{display:grid;gap:6px}
+.pnav-row{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  border-radius:11px;
+  padding:7px 9px;
+}
+.pnav-jump{flex:1;min-width:0;background:none;border:none;text-align:left;color:var(--ink);cursor:pointer}
+.pnav-title{font-size:12.5px;font-weight:700;line-height:1.35}
+.pnav-span{font-size:11px;color:var(--muted);font-family:Consolas,monospace}
+.pnav-play{
+  flex-shrink:0;
+  padding:4px 8px;
+  border-radius:8px;
+  border:1px solid var(--line-strong);
+  background:var(--surface);
+  color:var(--primary);
+  font-size:11.5px;
+  font-weight:700;
+  cursor:pointer;
+}
+.pnav-play:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+.chat-pane{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
+.chat-stream{flex:1;min-height:0;overflow-y:auto;padding:18px 20px 26px;scroll-behavior:smooth}
+.chat-inner{max-width:860px;margin:0 auto;display:grid;gap:16px}
+.arch-teaser{
+  max-width:860px;
+  margin:0 auto 14px;
+  background:linear-gradient(135deg,var(--primary-soft) 0%,var(--surface) 75%);
+  border:1px solid var(--ag-line);
+  border-radius:14px;
+  padding:11px 15px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  box-shadow:var(--shadow);
+}
+.arch-teaser[hidden]{display:none}
+.arch-teaser-txt{font-size:13.2px;color:var(--ink-2);line-height:1.5}
+.arch-teaser-txt strong{color:var(--ink)}
+.arch-teaser-btn{
+  padding:6px 13px;
+  border-radius:999px;
+  border:1px solid var(--primary);
+  background:var(--primary);
+  color:#fff;
+  font-size:12.5px;
+  font-weight:700;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.phase-divider{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:10px 0 2px;
+  color:var(--muted);
+  font-size:12.5px;
+  font-weight:750;
+}
+.phase-divider::before,.phase-divider::after{content:"";flex:1;height:1px;background:var(--line-strong)}
+.phase-pill{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:999px;
+  padding:4px 12px;
+  color:var(--ink-2);
+  text-align:center;
+}
+@keyframes popIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.round-wrap{display:grid;gap:10px}
+.round-wrap.anim-pop{animation:popIn .24s ease-out}
+.msg-row{display:flex;gap:10px;align-items:flex-start}
+.msg-row.is-user{justify-content:flex-end}
+.msg-col-user{max-width:82%;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.msg-meta-user{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.user-badge{background:var(--primary-soft);color:var(--primary);padding:1px 7px;border-radius:999px;font-weight:700}
+.attach-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.attach-chip{
+  background:var(--surface);
+  border:1px solid var(--line-strong);
+  color:var(--ink-2);
+  border-radius:8px;
+  padding:2px 8px;
+  font-size:11.5px;
+  font-weight:600;
+}
+.bubble-user{
+  background:var(--user-bg);
+  color:#fff;
+  padding:10px 14px;
+  border-radius:16px 4px 16px 16px;
+  font-size:14px;
+  line-height:1.6;
+  box-shadow:0 4px 12px rgba(79,70,229,.22);
+  word-break:break-word;
+}
+.bubble-user code{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28);color:#fff}
+.avatar{
+  width:32px;
+  height:32px;
+  border-radius:11px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:800;
+  font-size:14px;
+  flex-shrink:0;
+  margin-top:2px;
+}
+.avatar.is-codex{background:var(--codex-soft);color:var(--codex);border:1px solid var(--codex-line)}
+.avatar.is-ag{background:var(--ag-soft);color:var(--ag);border:1px solid var(--ag-line)}
+.msg-col-ai{flex:1;min-width:0;max-width:90%;display:flex;flex-direction:column;gap:4px}
+.msg-meta-ai{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px}
+.tag-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:750}
+.tag-pill.is-codex{background:var(--codex-soft);color:var(--codex);border:1px solid var(--codex-line)}
+.tag-pill.is-ag{background:var(--ag-soft);color:var(--ag);border:1px solid var(--ag-line)}
+.tag-pill.is-key{background:var(--amber-soft);color:var(--amber);border:1px solid var(--amber-line)}
+.round-id{font:700 11.5px/1 Consolas,monospace;color:var(--muted)}
+.round-title{font-weight:750;color:var(--ink);font-size:13px}
+.bubble-ai{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:4px 16px 16px 16px;
+  padding:13px 16px;
+  box-shadow:var(--shadow);
+  display:grid;
+  gap:10px;
+}
+.round-wrap.is-key .bubble-ai{border-color:var(--amber-line)}
+.reply-lead{font-size:14px;color:var(--ink);line-height:1.62}
+.action-box{background:var(--surface-2);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.action-box summary{cursor:pointer;padding:7px 11px;font-size:12.5px;font-weight:700;color:var(--ink-2);list-style:none}
+.action-box summary::-webkit-details-marker{display:none}
+.action-list{padding:2px 12px 10px 28px;display:grid;gap:5px;font-size:13.2px;color:var(--ink-2)}
+.artifact-box{background:var(--codex-soft);border:1px solid var(--codex-line);border-radius:11px;padding:9px 12px}
+.msg-ai.is-ag .artifact-box{background:var(--ag-soft);border-color:var(--ag-line)}
+.art-head{font-size:12px;font-weight:750;color:var(--codex);margin-bottom:5px}
+.msg-ai.is-ag .art-head{color:var(--ag)}
+.art-list{padding-left:18px;display:grid;gap:4px;font-size:13.2px;color:var(--ink)}
+.extra-box{background:var(--surface-2);border:1px solid var(--line-strong);border-radius:11px;padding:9px 12px;display:grid;gap:6px}
+.extra-title{font-size:12px;font-weight:750;color:var(--ink)}
+.extra-grid{display:grid;gap:5px}
+.extra-row{display:flex;gap:8px;flex-wrap:wrap;font-size:12.6px;color:var(--ink-2);border-top:1px dashed var(--line);padding-top:5px}
+.extra-row:first-child{border-top:none;padding-top:0}
+.extra-k{font-weight:700;color:var(--ink);min-width:140px}
+.extra-v{flex:1;min-width:180px}
+.pics-row{display:flex;flex-wrap:wrap;gap:8px}
+.pics-row img{max-height:168px;max-width:100%;border-radius:9px;border:1px solid var(--line-strong);cursor:zoom-in;object-fit:contain;background:var(--surface-2)}
+
+.finale-banner{
+  max-width:860px;
+  margin:14px auto 0;
+  background:linear-gradient(135deg,var(--codex-soft) 0%,var(--primary-soft) 100%);
+  border:1px solid var(--codex-line);
+  border-radius:16px;
+  padding:16px 18px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.finale-banner[hidden]{display:none}
+.finale-title{font-size:15.5px;font-weight:800;color:var(--ink);margin-bottom:3px}
+.finale-sub{font-size:13px;color:var(--ink-2)}
+.finale-links{display:flex;gap:8px;flex-wrap:wrap}
+.flink-btn{display:inline-flex;align-items:center;padding:7px 13px;border-radius:10px;font-size:13px;font-weight:700;background:var(--primary);color:#fff;border:none;cursor:pointer}
+.flink-btn.soft{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong)}
+.flink-btn:hover{text-decoration:none;opacity:.92}
+
+.typing-row{max-width:860px;margin:10px auto 0;display:flex;align-items:center;gap:10px;padding:4px 0}
+.typing-row[hidden]{display:none}
+.typing-bubble{background:var(--surface);border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:9px 14px;font-size:13px;color:var(--muted);display:inline-flex;align-items:center;gap:8px;box-shadow:var(--shadow)}
+.dots i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--primary);margin:0 1.5px;animation:blink 1.2s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.2s}
+.dots i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.25;transform:scale(.85)}40%{opacity:1;transform:scale(1)}}
+.empty-box{max-width:860px;margin:0 auto;text-align:center;padding:28px 16px;background:var(--surface);border:1px dashed var(--line-strong);border-radius:14px;color:var(--muted)}
+.empty-box[hidden]{display:none}
+
+.replay-dock{flex-shrink:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px}
+.dock-in{max-width:860px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dock-btns{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.dbtn{padding:7px 13px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface-2);color:var(--ink);font-size:13px;font-weight:650;cursor:pointer}
+.dbtn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.dbtn:disabled{opacity:.45;cursor:not-allowed}
+.dock-status{font-size:12.5px;color:var(--muted)}
+
+.tech-pane{flex:1;min-width:0;min-height:0;overflow-y:auto;background:var(--bg);padding:20px 20px 42px;scroll-behavior:smooth}
+.tech-pane[hidden]{display:none}
+.tech-inner{max-width:1020px;margin:0 auto;display:grid;gap:18px}
+.tech-hero{
+  background:linear-gradient(135deg,var(--primary-soft) 0%,var(--surface) 60%,var(--codex-soft) 100%);
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:20px 22px;
+  box-shadow:var(--shadow);
+  display:grid;
+  gap:12px;
+}
+.tech-hero h2{font-size:20px;font-weight:850;color:var(--ink)}
+.tech-hero p{font-size:14px;color:var(--ink-2);line-height:1.65;margin-top:4px}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+.kpi-val{font-size:18px;font-weight:850;color:var(--primary);font-family:Consolas,Monaco,monospace}
+.kpi-lbl{font-size:12px;color:var(--muted);margin-top:2px}
+.tmod{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px 22px;box-shadow:var(--shadow);display:grid;gap:13px}
+.tmod-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tmod-num{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:var(--primary-soft);color:var(--primary);border:1px solid var(--ag-line);font-size:12px;font-weight:800}
+.tmod-title{font-size:17.5px;font-weight:850;color:var(--ink)}
+.tmod-lead{font-size:14px;color:var(--ink-2);line-height:1.68}
+.code-block{
+  background:#0f172a;
+  color:#e2e8f0;
+  border:1px solid #1e293b;
+  border-radius:12px;
+  padding:12px 14px;
+  font:500 12.5px/1.6 Consolas,Monaco,"Courier New",monospace;
+  overflow-x:auto;
+  white-space:pre;
+}
+.tbl-wrap{overflow-x:auto}
+.ov-tbl{width:100%;border-collapse:collapse;font-size:12.8px;min-width:540px}
+.ov-tbl th,.ov-tbl td{border-bottom:1px solid var(--line);padding:8px 9px;text-align:left;vertical-align:top}
+.ov-tbl th{background:var(--surface-2);font-weight:750}
+.tech-cta{
+  background:linear-gradient(135deg,var(--primary-soft) 0%,var(--codex-soft) 100%);
+  border:1px solid var(--ag-line);
+  border-radius:16px;
+  padding:16px 20px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.tech-cta h3{font-size:15.5px;font-weight:850;color:var(--ink)}
+.tech-cta p{font-size:13px;color:var(--ink-2);margin-top:2px}
+
+.backdrop{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:35}
+.backdrop.is-open{display:block}
+.modal-wrap{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.52);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-wrap[hidden]{display:none}
+.modal-card{width:100%;max-width:880px;max-height:86vh;background:var(--surface);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow)}
+.modal-head{padding:13px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.modal-head h2{font-size:16px;font-weight:800}
+.modal-body{padding:16px 18px;overflow-y:auto;display:grid;gap:12px}
+.ov-sec{font-size:15px;font-weight:800;margin-top:4px}
+.ov-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ov-stack{display:grid;gap:10px}
+.ov-card{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13.2px;color:var(--ink-2)}
+.ov-card h4{font-size:14px;color:var(--ink);margin-bottom:6px}
+.ov-card ul{padding-left:18px;display:grid;gap:4px;margin-top:6px}
+.ov-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:4px}
+.ov-role{font-size:12.5px;font-weight:700;color:var(--ink)}
+
+.lightbox{position:fixed;inset:0;z-index:60;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:18px;cursor:zoom-out}
+.lightbox[hidden]{display:none}
+.lightbox img{max-width:92vw;max-height:88vh;border-radius:12px;background:var(--surface);box-shadow:0 16px 40px rgba(0,0,0,.45)}
+
+@media (max-width:860px){
+  .topbar{flex-wrap:wrap;gap:7px}
+  .top-left{flex:1 1 100%}
+  .menu-btn{display:inline-flex}
+  .top-acts{width:100%;justify-content:flex-end}
+  .view-bar{flex-wrap:wrap;gap:7px}
+  .view-tabs{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi-grid,.ov-grid{grid-template-columns:1fr}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;z-index:40;transform:translateX(-105%);transition:transform .2s ease;max-width:86vw}
+  .sidebar.is-open{transform:translateX(0)}
+  .msg-col-user,.msg-col-ai{max-width:94%}
 }
 </style>
-<header><button id="menu">目录</button><div><strong>HomeGuard · 项目演进与对话历史</strong><small>STM32F429　从第一次建工程到多端联调</small></div><a class="btn" id="book">图文手记 ↗</a><button id="collapse">折叠行动</button><button id="theme">深色</button></header>
-<aside><h3>项目档案</h3>
-<div class="info"><b>12 条起步消息 · 12 组后续记录</b><br>作者原话有节选，个人路径已省略。Codex 卡片为事后复盘，依据对话、代码和实测记录整理。<br><a class="more" href="https://github.com/MinMie998/HomeGuard" target="_blank" rel="noopener">GitHub 仓库 ↗</a>　<a class="more" href="https://github.com/MinMie998/HomeGuard/tree/main/desktop" target="_blank" rel="noopener">上位机源码 ↗</a></div>
-<h3>筛选记录</h3><div class="filters"></div>
-<h3><label for="query">检索原话、行动和产物</label></h3><input id="query" type="search" placeholder="试试：方块、Keil、偏左">
-<h3>按阶段跳转或回放</h3><nav></nav></aside>
-<main><div class="wrap"><details id="overview"><summary>工程概览　·　语言、架构与文件入口</summary><p><b>STM32</b>　C 和启动汇编，Keil ARM Compiler 5。App 负责采样和状态判断，BSP 接外设，UI 绘制界面，Comm 编码串口数据。</p><p><b>电脑和手机</b>　C# 监视器读取文本。网页和 Node.js 终端解析二进制。ESP32-S3 从 PC12 接收遥测，Android 通过 HTTP 读取网关快照。</p><p><b>阅读顺序</b>　前三个阶段以实际工程为线索。后续内容按主题合并，保留实验与演示版本的区别。回放按阅读节奏逐条显示，间隔不代表真实工时。</p></details><div id="feed"></div></div></main>
-<footer><div id="meter"></div><button id="play" class="primary">▶ 回放</button><button id="next">下一条</button><button id="speed">1×</button><button id="all">看全部</button><small id="count" aria-live="polite"></small></footer>
-<dialog><button>关闭 ×</button><img alt="放大预览"></dialog>
-<script>
-const {stages,posts}=/*DATA*/
-const $=s=>document.querySelector(s)
-const base=location.protocol==='file:'?'https://minmie998.github.io/HomeGuard/':'./'
-$('#book').href=base+'journal.html'
-const pad=n=>String(n).padStart(2,'0')
-const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-let mode=0,timer=null,rate=1,cursor=null,expanded=true,shown=[]
-const filters=[['全部',p=>true],['起步',p=>p.n<=12],['关键转折',p=>p.key],['有图',p=>p.images.length]]
-function stop(){clearTimeout(timer);timer=null}
-function home(){window.scrollTo(0,0)}
-function closeMenu(){$('aside').classList.remove('show')}
-function reset(){stop();cursor=null;render();home()}
-function move(i){
- const el=$('#r'+i)
- if(el)el.scrollIntoView({block:'start'})
-}
-function update(){
- document.body.classList.toggle('playing',cursor!==null)
- const n=cursor===null?shown.length:cursor+1
- $('#count').textContent=n+' / '+shown.length
- $('#meter').style.width=(shown.length?100*n/shown.length:0)+'%'
- $('#play').textContent=timer?'Ⅱ 暂停':cursor===null?'▶ 回放':n===shown.length?'↻ 重播':'▶ 继续'
- $('#next').disabled=!shown.length||cursor===shown.length-1
- $('#play').disabled=!shown.length
-}
-function reveal(index,playing){
- stop()
- if(!shown.length)return update()
- cursor=index
- document.querySelectorAll('article,h2').forEach(el=>el.hidden=Number(el.dataset.i)>index)
- if(playing&&index<shown.length-1)timer=setTimeout(()=>reveal(index+1,true),9000/rate)
- update()
- move(shown[index].n)
-}
-function stage(i,play){
- mode=0;$('#query').value='';reset();closeMenu()
- const index=shown.findIndex(p=>p.stage===i)
- if(play)reveal(index,true);else move(shown[index].n)
-}
-$('nav').innerHTML=stages.map((s,i)=>{
- const a=posts.filter(p=>p.stage===i)
- return '<div class="stage"><button>'+pad(i+1)+'　'+s+'<small>R'+pad(a[0].n)+' – R'+pad(a.at(-1).n)+'</small></button><button aria-label="从阶段'+(i+1)+'回放">▶</button></div>'
-}).join('')
-document.querySelectorAll('.stage').forEach((el,i)=>{el.firstChild.onclick=()=>stage(i,false);el.lastChild.onclick=()=>stage(i,true)})
-function source(p){
- const jumps={
-  14:[['二进制拆帧','backend/src/protocol.ts#L219-L268'],['HG1 解析','monitor/Monitor.cs#L14-L23']],
-  15:[['浏览器解码','frontend/js/transport.js#L188-L250'],['SSE 后端','backend/src/http.ts#L13-L44'],['绘制循环','frontend/js/app.js#L746-L767']],
-  20:[['按键','backend/src/cli/main.ts#L148-L168'],['间隔统计','backend/src/cli/model.ts#L205-L215'],['回放','backend/src/cli/main.ts#L182-L201']],
-  23:[['拼接半行','monitor/Monitor.cs#L99-L108'],['绘制窗口','monitor/Monitor.cs#L121-L159']],
-  24:[['跨端联测','backend/test/walkthrough.test.mjs']]
- }
- if(jumps[p.n])return jumps[p.n].map(([label,path])=>'　<a class="more" target="_blank" rel="noopener" href="https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/'+path+'">'+label+' ↗</a>').join('')
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="top-left">
+      <button type="button" class="menu-btn" id="menu-btn">☰ 阶段与筛选</button>
+      <div class="brand-wrap">
+        <div class="brand-title">HomeGuard · 项目演进与双工具协作实录</div>
+        <div class="brand-sub"><span class="live-dot"></span><span>STM32F429 + ESP32-S3 + 3 款 PC 上位机 + Android App · Codex &amp; Antigravity 完整协作线</span></div>
+      </div>
+    </div>
+    <div class="top-acts">
+      <button type="button" class="top-btn" id="overview-btn">双工具分工与转折</button>
+      <button type="button" class="top-btn" id="toggle-actions-btn">折叠执行动作</button>
+      <button type="button" class="top-btn" id="theme-btn">深色模式</button>
+      <a class="top-btn primary-link" href="./start.html">返回文档站 ↗</a>
+    </div>
+  </header>
 
- const files={3:'MDK-ARM/HomeGuard_F429.uvprojx',5:'BSP/touch.c',7:'UI/screen.c',9:'UI/screen.c',10:'UI/screen.c',11:'Comm/telemetry.c'}
- const file=files[p.n]
- return file?'　<a class="more" target="_blank" rel="noopener" href="https://github.com/MinMie998/HomeGuard/blob/4ac0415/stm32/Projects/HomeGuard_F429/'+file+'">查看源码 ↗</a>':''
-}
-function render(){
- const q=$('#query').value.trim().toLowerCase()
- shown=posts.filter(p=>filters[mode][1](p)&&[p.title,p.note,...p.messages,...p.act,p.out,stages[p.stage]].join(' ').toLowerCase().includes(q))
- $('.filters').innerHTML=filters.map(([label,test],i)=>'<button class="'+(i===mode?'selected':'')+'">'+label+' ('+posts.filter(test).length+')</button>').join('')
- document.querySelectorAll('.filters button').forEach((btn,i)=>btn.onclick=()=>{mode=i;reset();closeMenu()})
- $('#feed').innerHTML=shown.map((p,i)=>{
- const pics=p.images.length?'<div class="pics">'+p.images.map((src,j)=>'<img tabindex="0" role="button" loading="lazy" alt="'+esc(p.title)+' · 图 '+(j+1)+'" src="'+src+'">').join('')+'</div>':''
- const start=i===0||p.stage!==shown[i-1].stage
- return (start?'<h2 data-i="'+i+'"><span>阶段 '+pad(p.stage+1)+'</span>'+stages[p.stage]+'</h2>':'')+
- '<article data-i="'+i+'" id="r'+p.n+'"><div class="ask"><small>项目作者　·　'+(p.n<=12?'原话摘录':'按主题摘录')+'</small>'+
- (p.n===1?'<small>附件　《嵌入式系统与设计》安防系统开发任务书.docx</small>':'')+p.messages.map(m=>'<div class="bubble">'+esc(m)+'</div>').join('')+(p.n===8?pics:'')+'</div>'+
- '<div class="reply"><div class="avatar">C</div><div class="body"><div class="meta"><span class="tag">Codex 复盘</span><small>R'+pad(p.n)+'</small><b>'+esc(p.title)+'</b>'+(p.key?'<span class="star">★ 关键转折</span>':'')+'</div>'+
- '<div class="answer"><p>'+esc(p.note)+'</p><details '+(expanded?'open':'')+'><summary>'+(p.n===8?'排查建议':'行动与实现')+' · '+p.act.length+' 项</summary><ol>'+p.act.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ol></details>'+
- '<div class="result"><b>产物与验证</b>'+esc(p.out)+'</div>'+
- (p.n===8?'':pics)+
- '<a class="more" href="'+base+p.link+'.html" target="_blank" rel="noopener">'+(location.protocol==='file:'?'在线教程':'延伸阅读')+' ↗</a>'+source(p)+'</div></div></div></article>'
- }).join('')||'<p>没有匹配的记录。请更换关键词，或点击「看全部」。</p>'
- update()
- highlight()
-}
-function highlight(){
- const nodes=[...document.querySelectorAll('article:not([hidden])')]
- const focus=nodes.find(el=>el.getBoundingClientRect().bottom>100)||nodes.at(-1)
- document.querySelectorAll('.stage').forEach((el,i)=>el.classList.toggle('active',focus&&shown[+focus.dataset.i].stage===i))
-}
-window.addEventListener('scroll',highlight,{passive:true})
-$('#query').oninput=reset
-$('#query').onkeydown=e=>{if(e.key==='Enter')closeMenu()}
-$('#menu').onclick=()=>$('aside').classList.toggle('show')
-$('main').addEventListener('click',closeMenu)
-$('#collapse').onclick=()=>{expanded=!expanded;document.querySelectorAll('article details').forEach(d=>d.open=expanded);$('#collapse').textContent=expanded?'折叠行动':'展开行动'}
-$('#theme').onclick=()=>$('#theme').textContent=document.documentElement.classList.toggle('dark')?'浅色':'深色'
-$('#play').onclick=()=>{closeMenu();if(timer){stop();update()}else reveal(cursor===null||cursor===shown.length-1?0:cursor,true)}
-$('#next').onclick=()=>{closeMenu();reveal(cursor===null?0:Math.min(cursor+1,shown.length-1),false)}
-$('#speed').onclick=()=>{rate=rate===4?1:rate*2;$('#speed').textContent=rate+'×';if(timer)reveal(cursor,true)}
-$('#all').onclick=()=>{mode=0;$('#query').value='';closeMenu();reset()}
-const dlg=$('dialog')
-function zoom(e){
- if(e.target.tagName!=='IMG')return
- stop();update();$('dialog img').src=e.target.src;dlg.showModal()
-}
-$('#feed').onclick=zoom
-$('#feed').onkeydown=e=>{if(e.key==='Enter')zoom(e)}
-dlg.onclick=()=>dlg.close()
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()})
-render()
-</script></html>
+  <div class="view-bar">
+    <div class="view-tabs" role="tablist">
+      <button type="button" class="vtab is-active" id="tab-chat" role="tab" aria-selected="true">💬 21 轮完整会话回放</button>
+      <button type="button" class="vtab" id="tab-tech" role="tab" aria-selected="false">🧩 技术栈与架构深解</button>
+    </div>
+    <div class="tech-anchors" id="tech-anchors" hidden>
+      <button type="button" class="anchor-pill" data-anchor="tsec-1">全系统架构</button>
+      <button type="button" class="anchor-pill" data-anchor="tsec-2">STM32 双目标</button>
+      <button type="button" class="anchor-pill" data-anchor="tsec-3">电脑端 3+1 上位机</button>
+      <button type="button" class="anchor-pill" data-anchor="tsec-4">ESP32 与 Android</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <div class="backdrop" id="backdrop"></div>
+    <aside class="sidebar" id="sidebar">
+      <div>
+        <div class="side-block-title">协作档案</div>
+        <div class="meta-box">
+          <div><strong>时间跨度：</strong><code>12-02</code> → <code>12-15</code></div>
+          <div><strong>协作工具：</strong><span class="tag-pill is-codex">Codex</span> + <span class="tag-pill is-ag">Antigravity</span></div>
+          <div>已剔除零碎环境/下载报错干扰，保留真实需求、架构拍板与核心交付产物。</div>
+          <div><a href="https://github.com/MinMie998/HomeGuard" target="_blank" rel="noopener">GitHub 仓库 ↗</a> · <a href="./desktop.html">上位机架构 ↗</a></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="side-block-title">按工具 / 里程碑筛选</div>
+        <div class="filter-pills" id="tool-filters">
+          <button type="button" class="fpill is-active" data-filter="all">全部 (21)</button>
+          <button type="button" class="fpill" data-filter="key">★ 关键转折</button>
+          <button type="button" class="fpill" data-filter="Codex">Codex</button>
+          <button type="button" class="fpill" data-filter="Antigravity">Antigravity</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="side-block-title">检索原话、架构与产物</div>
+        <input type="search" class="search-box" id="chat-search" placeholder="试试：九宫格、ESP32、NFC、镜像、C#">
+      </div>
+
+      <div>
+        <div class="side-block-title">按阶段跳转或回放</div>
+        <div class="phase-nav" id="phase-nav"></div>
+      </div>
+    </aside>
+
+    <section class="chat-pane" id="chat-pane">
+      <div class="chat-stream" id="chat-stream">
+        <div class="arch-teaser" id="arch-teaser">
+          <div class="arch-teaser-txt"><strong>想先看整体架构、目录树与各上位机编译文件清单？</strong>切换到「技术栈与架构深解」一屏看清全部模块。</div>
+          <button type="button" class="arch-teaser-btn" id="teaser-tech-btn">查看架构深解 →</button>
+        </div>
+        <div class="chat-inner" id="chat-inner"></div>
+        <div class="empty-box" id="empty-box" hidden>没有匹配当前筛选或关键词的会话轮次。</div>
+        <div class="typing-row" id="typing-indicator" hidden>
+          <div class="avatar is-codex" id="typing-avatar">C</div>
+          <div class="typing-bubble"><span id="typing-text">正在执行…</span><span class="dots"><i></i><i></i><i></i></span></div>
+        </div>
+        <div class="finale-banner" id="finale-banner" hidden>
+          <div>
+            <div class="finale-title">全部 21 轮核心演进已展示完毕</div>
+            <div class="finale-sub">从 STM32 起步建工程、触摸校准，到 ESP32 网关、Android NFC App 与 3 款 PC 上位机完整上线。</div>
+          </div>
+          <div class="finale-links">
+            <a class="flink-btn" href="./desktop.html">查看上位机架构与编译清单</a>
+            <a class="flink-btn soft" href="./demo/index.html" target="_blank" rel="noopener">体验 Web 沙盒 ↗</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="replay-dock">
+        <div class="dock-in">
+          <div class="dock-btns">
+            <button type="button" class="dbtn primary" id="btn-replay">▶ 从头回放</button>
+            <button type="button" class="dbtn" id="btn-step">下一轮</button>
+            <button type="button" class="dbtn" id="btn-speed">1× 语速</button>
+            <button type="button" class="dbtn" id="btn-show-all">显示全部</button>
+          </div>
+          <div class="dock-status" id="replay-status"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tech-pane" id="tech-pane" hidden>
+      <div class="tech-inner">
+        <section class="tech-hero">
+          <div>
+            <h2>HomeGuard 全栈技术栈与工程架构深解</h2>
+            <p>围绕 STM32F429I-Discovery 主控，通过 PA9 / PC12 双路串口分离 PC 调试与无线网关链路，由 Codex 与 Antigravity 协同交付的软硬件一体化安防系统。</p>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-val">4 端协同</div><div class="kpi-lbl">STM32 · ESP32 · PC · Android</div></div>
+            <div class="kpi-card"><div class="kpi-val">3 + 1</div><div class="kpi-lbl">3 款电脑上位机 + 1 个共用后端</div></div>
+            <div class="kpi-card"><div class="kpi-val">v1.0.9</div><div class="kpi-lbl">Android NFC HCE + 6 线路自更新</div></div>
+            <div class="kpi-card"><div class="kpi-val">2.2 MB</div><div class="kpi-lbl">R8 裁剪签名 APK（原 18.5 MB）</div></div>
+          </div>
+        </section>
+
+        <section class="tmod" id="tsec-1">
+          <div class="tmod-head"><span class="tmod-num">模块 1</span><h3 class="tmod-title">全系统架构与通信总线</h3></div>
+          <p class="tmod-lead">PA9 面向电脑端（按 Keil 目标输出文本 <code>HG1</code> 或二进制 <code>v1</code>），PC12 独立面向 ESP32-S3 无线网关（固定二进制 <code>v1</code>），两端互不干扰。</p>
+          <div class="code-block">STM32F429I-Discovery (HC-SR04 测距 · MPU6050 门角 · LVGL 240×320 · PB7 蜂鸣器)
+ ├── PA9 ──▶ [文本 HG1]   ──▶ desktop/monitor/ (C# 独立 WinForms，csc.exe 单文件编译)
+ ├── PA9 ──▶ [二进制 v1]  ──▶ desktop/backend/ (Node 共用后端 HTTP/SSE &amp; 彩色终端 TUI)
+ │                              ├── SSE /api/events ──▶ desktop/frontend/ (Web 图形端，亦支持 Web Serial 直连)
+ │                              └── HTTP /api/state ──▶ 彩色终端模式 5（多窗口共享同一 COM 口）
+ └── PC12 ─▶ [二进制 v1]  ──▶ esp32/ (ESP32-S3 Captive Portal 配网 + HTTP /api/state)
+                                └── 局域网 48 线程自动寻址 ──▶ app/ (Android NFC HCE 门卡 + 实时监控)</div>
+        </section>
+
+        <section class="tmod" id="tsec-2">
+          <div class="tmod-head"><span class="tmod-num">模块 2</span><h3 class="tmod-title">STM32 固件双目标与桌面仿真器</h3></div>
+          <p class="tmod-lead">同一套传感器与安防业务逻辑，通过 Keil Target 宏 <code>HOMEGUARD_BINARY_TELEMETRY</code> 切换 PA9 编码方式；板载 LVGL 界面源码同步供 Windows SDL2 模拟器直接编译调试。</p>
+          <div class="tbl-wrap"><table class="ov-tbl">
+            <thead><tr><th>工程 / 目标</th><th>路径</th><th>输出与定位</th></tr></thead>
+            <tbody>
+              <tr><td><strong>HomeGuard_LVGL</strong></td><td><code>stm32/.../HomeGuard_LVGL.uvprojx</code></td><td>裸机主线，PA9 发文本 <code>HG1</code>（配 C# 监视器），PC12 发二进制 <code>v1</code></td></tr>
+              <tr><td><strong>HomeGuard_LVGL_Binary</strong></td><td>同上工程双 Target</td><td>定义 <code>HOMEGUARD_BINARY_TELEMETRY</code>，PA9 发二进制 <code>v1</code>（配 Web / 后端 / 终端）</td></tr>
+              <tr><td><strong>FreeRTOS + RTT 实验</strong></td><td><code>stm32/.../Experimental/FreeRTOS/</code></td><td>Sensor / LVGL / Comm 三任务拆分 + ST-LINK RTT 性能流诊断</td></tr>
+              <tr><td><strong>LVGL Windows 模拟器</strong></td><td><code>stm32/.../PcSimulator/</code></td><td>CMake + VS2022 编译共享 <code>homeguard_ui.c</code>，240×320 像素级调试（非串口上位机）</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section class="tmod" id="tsec-3">
+          <div class="tmod-head"><span class="tmod-num">模块 3</span><h3 class="tmod-title">电脑端 3 款上位机 + 1 个共用后端（编译文件清单）</h3></div>
+          <p class="tmod-lead"><code>desktop/</code> 下清晰区分独立程序、零编译静态页与 TypeScript 共用工程，详细目录树见 <a href="./desktop.html">电脑端上位机架构页</a>。</p>
+          <div class="tbl-wrap"><table class="ov-tbl">
+            <thead><tr><th>组件</th><th>与后端关系</th><th>参与编译 / 运行的文件</th><th>构建方式与产物</th></tr></thead>
+            <tbody>
+              <tr><td><strong>C# 串口监视器</strong></td><td>完全独立</td><td>仅 <code>desktop/monitor/Monitor.cs</code>（<code>sample.txt</code> 仅用于自测）</td><td><code>build.ps1</code> → 系统 <code>csc.exe</code> → <code>desktop/dist/HomeGuardMonitor.exe</code></td></tr>
+              <tr><td><strong>Web 图形端</strong></td><td>独立或接 SSE</td><td><code>index.html</code> + <code>styles.css</code> + <code>js/</code> 下 8 个原生脚本</td><td>无需编译，<code>start_ui.bat</code> 起 <code>localhost:5173</code></td></tr>
+              <tr><td><strong>Node 共用后端</strong></td><td>公共核心与服务</td><td><code>desktop/backend/src/*.ts</code>（7 个文件）</td><td><code>tsconfig.json</code> + <code>tsc</code> → <code>dist/server.js</code></td></tr>
+              <tr><td><strong>彩色终端 TUI</strong></td><td>与后端共用工程</td><td><code>src/cli/*.ts</code>（6 个）+ 复用 <code>protocol/source/telemetry.ts</code></td><td>源码 <code>HomeGuard.cmd</code>；<code>pack:win</code>（esbuild + Node SEA）→ <code>desktop/dist/HomeGuard.exe</code></td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section class="tmod" id="tsec-4">
+          <div class="tmod-head"><span class="tmod-num">模块 4</span><h3 class="tmod-title">ESP32-S3 无线网关与 Android NFC 手机端</h3></div>
+          <p class="tmod-lead">无线链路彻底解耦了板端和局域网 IP 变化：ESP32 提供热点自动弹页配网，Android 端通过 48 线程并发识别 <code>/api/state</code> 指纹自动锁定设备，并自带零 Root NFC 模拟门卡与多线路测速升级。</p>
+          <div class="tbl-wrap"><table class="ov-tbl">
+            <thead><tr><th>端</th><th>核心技术</th><th>关键工程能力</th></tr></thead>
+            <tbody>
+              <tr><td><strong>ESP32-S3 网关</strong></td><td>ESP-IDF 6.1 · C · Captive Portal</td><td>UART5 接 STM32 PC12、扫描 2.4 GHz Wi-Fi 配网、输出 <code>GET /api/state</code> 与 <code>homeguard://connect?ip=</code> 回填</td></tr>
+              <tr><td><strong>Android App</strong></td><td>Kotlin 2.2 · Jetpack Compose · R8</td><td>ISO 14443-4 HCE 虚拟门卡（<code>F04847444F4F52</code>）、2.5D/3D 门双视图、48 线程自动寻网关、6 线路并发测速与低速自动切源更新</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section class="tech-cta">
+          <div>
+            <h3>想看这套多端架构是如何在真实对话里一步步长出来的？</h3>
+            <p>切回「21 轮完整会话回放」，按时间线重温 Codex 与 Antigravity 的每一次接力。</p>
+          </div>
+          <div class="finale-links">
+            <button type="button" class="flink-btn" id="jump-to-chat-btn">💬 回到会话回放</button>
+            <a class="flink-btn soft" href="./start.html">返回文档站</a>
+          </div>
+        </section>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="modal-wrap" id="overview-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-label="双工具分工与关键转折">
+    <div class="modal-head">
+      <h2>Codex &amp; Antigravity 双工具分工与关键转折</h2>
+      <button type="button" class="top-btn" id="modal-close">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="arch-teaser" style="margin:0">
+        <div class="arch-teaser-txt"><strong>完整架构与编译文件清单</strong>已收录在「技术栈与架构深解」全屏视图。</div>
+        <button type="button" class="arch-teaser-btn" id="modal-jump-tech">进入架构深解 →</button>
+      </div>
+      <h3 class="ov-sec">一、双工具协作分工总览</h3>
+      <div class="ov-grid">
+        <div class="ov-card">
+          <div class="ov-head"><span class="tag-pill is-codex">Codex</span><span class="ov-role">STM32 固件 · LVGL 模拟器 · ESP32 网关 · Node 后端 · 彩色终端 · C# 监视器</span></div>
+          <ul>
+            <li>从零创建 <code>HomeGuard_F429</code> Keil 工程，完成 LCD、九宫格触摸与 X 轴两点校准</li>
+            <li>接入 HC-SR04、MPU6050 门角积分、PB7 蜂鸣器安防状态机与文本/二进制双目标</li>
+            <li>搭建 Windows SDL2 LVGL 模拟器（复用背景图省 94 KB RO-data）与暖色玄关原型</li>
+            <li>实现 ESP32-S3 Captive Portal 自动弹页配网与 <code>/api/state</code> 接口</li>
+            <li>构建 <code>desktop/backend</code> 共用后端、多主题彩色终端 <code>HomeGuard.exe</code> 与单文件 C# 监视器</li>
+          </ul>
+        </div>
+        <div class="ov-card">
+          <div class="ov-head"><span class="tag-pill is-ag">Antigravity</span><span class="ov-role">Web 图形端 UI · Android NFC App 全量研发 · 文档架构体系重构</span></div>
+          <ul>
+            <li>按交接规范打造零编译原生 Web 图形端（2.5D 雷达、3D 姿态、示波器、本地沙盒与 SSE/Web Serial）</li>
+            <li>从零研发 Android App（Compose 浅铝实验室风、NFC HCE 虚拟门卡、2.5D/3D 门双视图）</li>
+            <li>搭建 GitHub Actions 自动签名 Release 与 R8 瘦身（18.5 MB → ~2.2 MB）</li>
+            <li>先后推出 <code>v1.0.8</code> 48 线程自动寻网关与 <code>v1.0.9</code> 6 线路并发测速切源下载器</li>
+            <li>重构项目总览、3+1 上位机架构/目录/编译清单与本双视图协作演进实录</li>
+          </ul>
+        </div>
+      </div>
+      <h3 class="ov-sec">二、三大关键工程转折</h3>
+      <div class="ov-stack">
+        <div class="ov-card"><h4>转折 1 · 一份 STM32 代码双目标 + 跨工具接口交接</h4><p>用 Keil 条件编译宏 <code>HOMEGUARD_BINARY_TELEMETRY</code> 同时保住文本日志和二进制高速遥测，并沉淀 <code>BACKEND_HANDOFF.md</code>，让 Codex（固件/后端）与 Antigravity（Web 前端）零摩擦对接。</p></div>
+        <div class="ov-card"><h4>转折 2 · 独立 PC12 无线链路 + Android 零改动自动寻址与多线路更新</h4><p>把 ESP32-S3 接到独立 UART5（PC12）避免与电脑串口抢口；Android 端针对真实痛点先后落地零固件改动 48 线程自动寻网关和 6 线路并发测速防卡死下载。</p></div>
+        <div class="ov-card"><h4>转折 3 · 上位机按场景分治（独立 C# / 静态 Web / 共用 Node+TUI）</h4><p>轻量现场看数用单文件 C#，图形展示用纯静态 Web，高频录制与多窗共享串口归口到同一个 <code>desktop/backend</code> TypeScript 工程，各司其职。</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" hidden><img id="lightbox-img" alt="放大预览"></div>
+
+<script id="history-data" type="application/json">/*DATA*/</script>
+<script>
+(function () {
+  var DATA = JSON.parse(document.getElementById('history-data').textContent);
+  var PHASES = DATA.phases;
+  var ROUNDS = DATA.rounds;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function fmtInline(s) {
+    return esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  }
+
+  var curFilter = 'all';
+  var curKw = '';
+  var actionsOpen = true;
+  var replayMode = false;
+  var replayRunning = false;
+  var replayQueue = [];
+  var replayCursor = 0;
+  var replaySeq = 0;
+  var replayTimers = [];
+  var speedLevels = [
+    { label: '1× 语速', thinkMs: 650, gapMs: 1100 },
+    { label: '2× 语速', thinkMs: 320, gapMs: 520 },
+    { label: '极速', thinkMs: 120, gapMs: 220 }
+  ];
+  var speedIdx = 0;
+
+  function clearReplayTimers() {
+    replaySeq++;
+    for (var i = 0; i < replayTimers.length; i++) clearTimeout(replayTimers[i]);
+    replayTimers = [];
+  }
+
+  function closeSidebar() {
+    $('sidebar').classList.remove('is-open');
+    $('backdrop').classList.remove('is-open');
+  }
+  $('menu-btn').addEventListener('click', function () {
+    var open = !$('sidebar').classList.contains('is-open');
+    $('sidebar').classList.toggle('is-open', open);
+    $('backdrop').classList.toggle('is-open', open);
+  });
+  $('backdrop').addEventListener('click', closeSidebar);
+
+  $('theme-btn').addEventListener('click', function () {
+    var dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    $('theme-btn').textContent = dark ? '浅色模式' : '深色模式';
+  });
+
+  var modal = $('overview-modal');
+  $('overview-btn').addEventListener('click', function () { modal.hidden = false; });
+  $('modal-close').addEventListener('click', function () { modal.hidden = true; });
+  modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
+
+  var lb = $('lightbox');
+  lb.addEventListener('click', function () { lb.hidden = true; });
+
+  $('toggle-actions-btn').addEventListener('click', function () {
+    actionsOpen = !actionsOpen;
+    $('toggle-actions-btn').textContent = actionsOpen ? '折叠执行动作' : '展开执行动作';
+    var boxes = document.querySelectorAll('.action-box');
+    for (var i = 0; i < boxes.length; i++) boxes[i].open = actionsOpen;
+  });
+
+  function getFilteredRounds() {
+    var out = [];
+    for (var i = 0; i < ROUNDS.length; i++) {
+      var r = ROUNDS[i];
+      if (curFilter === 'key' && !r.is_key) continue;
+      if ((curFilter === 'Codex' || curFilter === 'Antigravity') && r.tool !== curFilter) continue;
+      if (curKw) {
+        var hay = (r.title + ' ' + r.user_quote + ' ' + r.reply_lead + ' ' + r.actions.join(' ') + ' ' + r.artifacts.join(' ')).toLowerCase();
+        if (hay.indexOf(curKw) < 0) continue;
+      }
+      out.push(r);
+    }
+    return out;
+  }
+
+  function buildPhaseDivider(phaseId) {
+    var ph = PHASES[0];
+    for (var i = 0; i < PHASES.length; i++) if (PHASES[i].id === phaseId) ph = PHASES[i];
+    var d = document.createElement('div');
+    d.className = 'phase-divider';
+    d.id = 'phase-sec-' + ph.id;
+    var p = document.createElement('span');
+    p.className = 'phase-pill';
+    p.textContent = ph.name + ' · ' + ph.span;
+    d.appendChild(p);
+    return d;
+  }
+
+  function buildUserRow(r) {
+    var row = document.createElement('div');
+    row.className = 'msg-row is-user';
+    var col = document.createElement('div');
+    col.className = 'msg-col-user';
+    var meta = document.createElement('div');
+    meta.className = 'msg-meta-user';
+    meta.innerHTML = '<span>' + esc(r.time) + '</span><span class="user-badge">你 · 原话</span>';
+    col.appendChild(meta);
+    if (r.attachments && r.attachments.length) {
+      var ar = document.createElement('div');
+      ar.className = 'attach-row';
+      for (var i = 0; i < r.attachments.length; i++) {
+        var chip = document.createElement('span');
+        chip.className = 'attach-chip';
+        chip.textContent = r.attachments[i];
+        ar.appendChild(chip);
+      }
+      col.appendChild(ar);
+    }
+    var b = document.createElement('div');
+    b.className = 'bubble-user';
+    b.innerHTML = fmtInline(r.user_quote);
+    col.appendChild(b);
+    row.appendChild(col);
+    return row;
+  }
+
+  function buildAiRow(r) {
+    var isCodex = r.tool === 'Codex';
+    var row = document.createElement('div');
+    row.className = 'msg-row msg-ai ' + (isCodex ? 'is-codex' : 'is-ag');
+
+    var av = document.createElement('div');
+    av.className = 'avatar ' + (isCodex ? 'is-codex' : 'is-ag');
+    av.textContent = isCodex ? 'C' : 'A';
+
+    var col = document.createElement('div');
+    col.className = 'msg-col-ai';
+
+    var meta = document.createElement('div');
+    meta.className = 'msg-meta-ai';
+    meta.innerHTML =
+      '<span class="tag-pill ' + (isCodex ? 'is-codex' : 'is-ag') + '">' + esc(r.tool) + '</span>' +
+      '<span class="round-id">' + esc(r.id.toUpperCase()) + '</span>' +
+      '<span class="round-title">' + esc(r.title) + '</span>' +
+      (r.is_key ? '<span class="tag-pill is-key">★ 关键转折</span>' : '');
+
+    var bubble = document.createElement('div');
+    bubble.className = 'bubble-ai';
+
+    var lead = document.createElement('div');
+    lead.className = 'reply-lead';
+    lead.innerHTML = fmtInline(r.reply_lead);
+    bubble.appendChild(lead);
+
+    if (r.actions && r.actions.length) {
+      var det = document.createElement('details');
+      det.className = 'action-box';
+      det.open = actionsOpen;
+      var sum = document.createElement('summary');
+      sum.textContent = '▾ 执行动作（' + r.actions.length + ' 项）';
+      var ol = document.createElement('ol');
+      ol.className = 'action-list';
+      for (var i = 0; i < r.actions.length; i++) {
+        var li = document.createElement('li');
+        li.innerHTML = fmtInline(r.actions[i]);
+        ol.appendChild(li);
+      }
+      det.appendChild(sum);
+      det.appendChild(ol);
+      bubble.appendChild(det);
+    }
+
+    if (r.artifacts && r.artifacts.length) {
+      var ab = document.createElement('div');
+      ab.className = 'artifact-box';
+      var ah = document.createElement('div');
+      ah.className = 'art-head';
+      ah.textContent = '📦 阶段交付与验证';
+      var ul = document.createElement('ul');
+      ul.className = 'art-list';
+      for (var j = 0; j < r.artifacts.length; j++) {
+        var ali = document.createElement('li');
+        ali.innerHTML = fmtInline(r.artifacts[j]);
+        ul.appendChild(ali);
+      }
+      ab.appendChild(ah);
+      ab.appendChild(ul);
+      bubble.appendChild(ab);
+    }
+
+    if (r.extra_rows && r.extra_rows.length) {
+      var eb = document.createElement('div');
+      eb.className = 'extra-box';
+      var et = document.createElement('div');
+      et.className = 'extra-title';
+      et.textContent = r.extra_title || '关键明细';
+      var eg = document.createElement('div');
+      eg.className = 'extra-grid';
+      for (var k = 0; k < r.extra_rows.length; k++) {
+        var er = document.createElement('div');
+        er.className = 'extra-row';
+        var ek = document.createElement('div');
+        ek.className = 'extra-k';
+        ek.innerHTML = fmtInline(r.extra_rows[k][0]);
+        var ev = document.createElement('div');
+        ev.className = 'extra-v';
+        ev.innerHTML = fmtInline(r.extra_rows[k].slice(1).join(' · '));
+        er.appendChild(ek);
+        er.appendChild(ev);
+        eg.appendChild(er);
+      }
+      eb.appendChild(et);
+      eb.appendChild(eg);
+      bubble.appendChild(eb);
+    }
+
+    if (r.images && r.images.length) {
+      var pr = document.createElement('div');
+      pr.className = 'pics-row';
+      for (var m = 0; m < r.images.length; m++) {
+        (function (src) {
+          var img = document.createElement('img');
+          img.src = src;
+          img.alt = r.title;
+          img.addEventListener('click', function () {
+            $('lightbox-img').src = src;
+            lb.hidden = false;
+          });
+          pr.appendChild(img);
+        })(r.images[m]);
+      }
+      bubble.appendChild(pr);
+    }
+
+    col.appendChild(meta);
+    col.appendChild(bubble);
+    row.appendChild(av);
+    row.appendChild(col);
+    return row;
+  }
+
+  function scrollBottom() {
+    var st = $('chat-stream');
+    st.scrollTop = st.scrollHeight;
+  }
+
+  function updateDockUi() {
+    var total = replayQueue.length;
+    if (!replayMode) {
+      $('btn-replay').textContent = '▶ 从头回放';
+      $('btn-step').disabled = false;
+      $('replay-status').textContent = '已展示 ' + total + ' / ' + total + ' 轮 · 点击「从头回放」体验实时会话感';
+    } else if (replayCursor >= total && !replayRunning) {
+      $('btn-replay').textContent = '▶ 重新回放';
+      $('btn-step').disabled = true;
+      $('replay-status').textContent = '回放完成（' + total + ' / ' + total + ' 轮）';
+    } else {
+      $('btn-replay').textContent = replayRunning ? '⏸ 暂停回放' : '▶ 继续回放';
+      $('btn-step').disabled = replayRunning || replayCursor >= total;
+      $('replay-status').textContent = (replayRunning ? '实时回放中：第 ' : '已暂停：第 ') + replayCursor + ' / ' + total + ' 轮';
+    }
+    var hasLast = replayQueue.length > 0 && replayCursor >= replayQueue.length && replayQueue[replayQueue.length - 1].id === ROUNDS[ROUNDS.length - 1].id;
+    $('finale-banner').hidden = !hasLast;
+  }
+
+  function renderAllImmediate() {
+    clearReplayTimers();
+    replayMode = false;
+    replayRunning = false;
+    replayQueue = getFilteredRounds();
+    replayCursor = replayQueue.length;
+    var inner = $('chat-inner');
+    inner.innerHTML = '';
+    var lastPhase = -1;
+    for (var i = 0; i < replayQueue.length; i++) {
+      var r = replayQueue[i];
+      if (r.phase !== lastPhase) {
+        inner.appendChild(buildPhaseDivider(r.phase));
+        lastPhase = r.phase;
+      }
+      var wrap = document.createElement('div');
+      wrap.className = 'round-wrap' + (r.is_key ? ' is-key' : '');
+      wrap.id = 'round-' + r.id;
+      wrap.appendChild(buildUserRow(r));
+      wrap.appendChild(buildAiRow(r));
+      inner.appendChild(wrap);
+    }
+    $('empty-box').hidden = replayQueue.length > 0;
+    $('arch-teaser').hidden = !(curFilter === 'all' && !curKw);
+    updateDockUi();
+  }
+
+  var lastRenderedPhase = -1;
+  function playRoundAt(idx, autoChain) {
+    if (idx >= replayQueue.length) {
+      replayRunning = false;
+      $('typing-indicator').hidden = true;
+      updateDockUi();
+      return;
+    }
+    var seq = replaySeq;
+    var r = replayQueue[idx];
+    var inner = $('chat-inner');
+    if (r.phase !== lastRenderedPhase) {
+      inner.appendChild(buildPhaseDivider(r.phase));
+      lastRenderedPhase = r.phase;
+    }
+    var wrap = document.createElement('div');
+    wrap.className = 'round-wrap anim-pop' + (r.is_key ? ' is-key' : '');
+    wrap.id = 'round-' + r.id;
+    wrap.appendChild(buildUserRow(r));
+    inner.appendChild(wrap);
+
+    var isCodex = r.tool === 'Codex';
+    $('typing-avatar').className = 'avatar ' + (isCodex ? 'is-codex' : 'is-ag');
+    $('typing-avatar').textContent = isCodex ? 'C' : 'A';
+    $('typing-text').textContent = r.tool + ' 正在思考并执行操作';
+    $('typing-indicator').hidden = false;
+    scrollBottom();
+
+    var sp = speedLevels[speedIdx];
+    replayTimers.push(setTimeout(function () {
+      if (seq !== replaySeq) return;
+      $('typing-indicator').hidden = true;
+      wrap.appendChild(buildAiRow(r));
+      replayCursor = idx + 1;
+      updateDockUi();
+      scrollBottom();
+      if (!autoChain || replayCursor >= replayQueue.length) {
+        replayRunning = false;
+        updateDockUi();
+        return;
+      }
+      replayTimers.push(setTimeout(function () {
+        if (seq !== replaySeq || !replayRunning) return;
+        playRoundAt(replayCursor, true);
+      }, sp.gapMs));
+    }, sp.thinkMs));
+  }
+
+  function startReplayFrom(startPhase) {
+    clearReplayTimers();
+    var all = getFilteredRounds();
+    if (!all.length) return renderAllImmediate();
+    if (startPhase) {
+      var sub = [];
+      for (var i = 0; i < all.length; i++) if (all[i].phase >= startPhase) sub.push(all[i]);
+      replayQueue = sub.length ? sub : all;
+    } else {
+      replayQueue = all;
+    }
+    replayMode = true;
+    replayRunning = true;
+    replayCursor = 0;
+    lastRenderedPhase = -1;
+    $('chat-inner').innerHTML = '';
+    $('arch-teaser').hidden = true;
+    $('empty-box').hidden = true;
+    updateDockUi();
+    playRoundAt(0, true);
+  }
+
+  $('btn-replay').addEventListener('click', function () {
+    if (!replayMode || replayCursor >= replayQueue.length) return startReplayFrom(0);
+    if (replayRunning) {
+      clearReplayTimers();
+      replayRunning = false;
+      updateDockUi();
+    } else {
+      replayRunning = true;
+      updateDockUi();
+      playRoundAt(replayCursor, true);
+    }
+  });
+  $('btn-step').addEventListener('click', function () {
+    if (!replayMode) {
+      clearReplayTimers();
+      replayQueue = getFilteredRounds();
+      if (!replayQueue.length) return;
+      replayMode = true;
+      replayRunning = false;
+      replayCursor = 0;
+      lastRenderedPhase = -1;
+      $('chat-inner').innerHTML = '';
+      $('arch-teaser').hidden = true;
+      $('empty-box').hidden = true;
+      updateDockUi();
+      playRoundAt(0, false);
+      return;
+    }
+    if (!replayRunning && replayCursor < replayQueue.length) playRoundAt(replayCursor, false);
+  });
+  $('btn-speed').addEventListener('click', function () {
+    speedIdx = (speedIdx + 1) % speedLevels.length;
+    $('btn-speed').textContent = speedLevels[speedIdx].label;
+  });
+  $('btn-show-all').addEventListener('click', renderAllImmediate);
+
+  $('tool-filters').addEventListener('click', function (e) {
+    var btn = e.target;
+    while (btn && btn !== $('tool-filters') && !btn.getAttribute('data-filter')) btn = btn.parentNode;
+    if (!btn || btn === $('tool-filters')) return;
+    curFilter = btn.getAttribute('data-filter');
+    var allB = $('tool-filters').querySelectorAll('.fpill');
+    for (var i = 0; i < allB.length; i++) allB[i].className = 'fpill' + (allB[i] === btn ? ' is-active' : '');
+    renderAllImmediate();
+  });
+  $('chat-search').addEventListener('input', function () {
+    curKw = ($('chat-search').value || '').trim().toLowerCase();
+    renderAllImmediate();
+  });
+
+  var pNav = $('phase-nav');
+  for (var pn = 0; pn < PHASES.length; pn++) {
+    (function (ph) {
+      var row = document.createElement('div');
+      row.className = 'pnav-row';
+      var jBtn = document.createElement('button');
+      jBtn.type = 'button';
+      jBtn.className = 'pnav-jump';
+      jBtn.innerHTML = '<div class="pnav-title">' + esc(ph.name) + '</div><div class="pnav-span">' + esc(ph.span) + '</div>';
+      jBtn.addEventListener('click', function () {
+        if (replayMode) renderAllImmediate();
+        closeSidebar();
+        var sec = $('phase-sec-' + ph.id);
+        if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      var pBtn = document.createElement('button');
+      pBtn.type = 'button';
+      pBtn.className = 'pnav-play';
+      pBtn.textContent = '▶';
+      pBtn.title = '从' + ph.name + '开始回放';
+      pBtn.addEventListener('click', function () { closeSidebar(); startReplayFrom(ph.id); });
+      row.appendChild(jBtn);
+      row.appendChild(pBtn);
+      pNav.appendChild(row);
+    })(PHASES[pn]);
+  }
+
+  function switchView(nextView, syncHash) {
+    var isTech = nextView === 'tech';
+    if (isTech) {
+      clearReplayTimers();
+      replayRunning = false;
+      updateDockUi();
+      closeSidebar();
+    }
+    $('tab-chat').className = 'vtab' + (isTech ? '' : ' is-active');
+    $('tab-tech').className = 'vtab' + (isTech ? ' is-active' : '');
+    $('tech-anchors').hidden = !isTech;
+    $('sidebar').hidden = isTech;
+    $('chat-pane').hidden = isTech;
+    $('tech-pane').hidden = !isTech;
+    $('menu-btn').hidden = isTech;
+    $('toggle-actions-btn').hidden = isTech;
+    if (isTech) $('tech-pane').scrollTop = 0;
+    if (syncHash) {
+      try { window.history.replaceState(null, '', '#' + (isTech ? 'tech' : 'chat')); } catch (e) {}
+    }
+  }
+  $('tab-chat').addEventListener('click', function () { switchView('chat', true); });
+  $('tab-tech').addEventListener('click', function () { switchView('tech', true); });
+  $('teaser-tech-btn').addEventListener('click', function () { switchView('tech', true); });
+  $('jump-to-chat-btn').addEventListener('click', function () { switchView('chat', true); });
+  $('modal-jump-tech').addEventListener('click', function () { modal.hidden = true; switchView('tech', true); });
+  $('tech-anchors').addEventListener('click', function (e) {
+    var btn = e.target;
+    while (btn && btn !== $('tech-anchors') && !btn.getAttribute('data-anchor')) btn = btn.parentNode;
+    if (!btn || btn === $('tech-anchors')) return;
+    var sec = $(btn.getAttribute('data-anchor'));
+    if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  renderAllImmediate();
+  if (window.location.hash === '#tech') switchView('tech', false);
+})();
+</script>
+</body>
+</html>
