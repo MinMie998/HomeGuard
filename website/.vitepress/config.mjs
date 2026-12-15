@@ -31,7 +31,7 @@ export default defineConfig({
     sidebarMenuLabel:'目录',returnToTopLabel:'回到顶部',darkModeSwitchLabel:'主题'
   },
   async buildEnd({outDir}){
-    writeFileSync(resolve(outDir,'history.html'),historyPage())
+    writeFileSync(resolve(outDir,'history.html'),historyPage(outDir))
     const root=resolve('../desktop/frontend')
     mkdirSync(resolve(outDir,'demo/js'),{recursive:true})
     for(const f of ['index.html','styles.css',...readdirSync(root+'/js').filter(x=>x.endsWith('.js')).map(x=>'js/'+x)])

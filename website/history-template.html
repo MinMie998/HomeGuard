@@ -414,6 +414,10 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
 @keyframes blink{0%,80%,100%{opacity:.25;transform:scale(.85)}40%{opacity:1;transform:scale(1)}}
 .empty-box{max-width:860px;margin:0 auto;text-align:center;padding:28px 16px;background:var(--surface);border:1px dashed var(--line-strong);border-radius:14px;color:var(--muted)}
 .empty-box[hidden]{display:none}
+.load-more-wrap{max-width:860px;margin:14px auto 0;text-align:center}
+.load-more-wrap[hidden]{display:none}
+.load-more-btn{padding:8px 20px;border-radius:999px;border:1px solid var(--primary);background:var(--surface);color:var(--primary);font-size:13px;font-weight:700;cursor:pointer}
+.load-more-btn:hover{background:var(--primary);color:#fff}
 
 .replay-dock{flex-shrink:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px}
 .dock-in{max-width:860px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -582,6 +586,7 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
           <button type="button" class="arch-teaser-btn" id="teaser-tech-btn">查看架构深解 →</button>
         </div>
         <div class="chat-inner" id="chat-inner"></div>
+        <div class="load-more-wrap" id="load-more-wrap" hidden><button type="button" class="load-more-btn" id="load-more-btn">加载更多对话</button></div>
         <div class="empty-box" id="empty-box" hidden>没有匹配当前筛选或关键词的会话轮次。</div>
         <div class="typing-row" id="typing-indicator" hidden>
           <div class="avatar is-codex" id="typing-avatar">C</div>
@@ -1007,29 +1012,71 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
     $('finale-banner').hidden = !hasLast;
   }
 
+  var BATCH_SIZE = 40;
+  var renderedCount = 0;
+  var renderedLastPhase = -1;
+
+  function updateLoadMoreUi() {
+    var rem = replayQueue.length - renderedCount;
+    var show = !replayMode && rem > 0;
+    $('load-more-wrap').hidden = !show;
+    if (show) {
+      $('load-more-btn').textContent = '继续加载下面 ' + Math.min(BATCH_SIZE, rem) + ' 条（还剩 ' + rem + ' 条）';
+    }
+  }
+
+  function appendNextBatch(limitCount) {
+    if (renderedCount >= replayQueue.length) {
+      updateLoadMoreUi();
+      return;
+    }
+    var target = Math.min(replayQueue.length, limitCount || (renderedCount + BATCH_SIZE));
+    var inner = $('chat-inner');
+    var frag = document.createDocumentFragment();
+    for (var i = renderedCount; i < target; i++) {
+      var m = replayQueue[i];
+      if (m.phase !== renderedLastPhase) {
+        frag.appendChild(buildPhaseDivider(m.phase));
+        renderedLastPhase = m.phase;
+      }
+      frag.appendChild(buildBubble(m, false));
+    }
+    inner.appendChild(frag);
+    renderedCount = target;
+    replayCursor = renderedCount;
+    updateLoadMoreUi();
+    updateDockUi();
+  }
+
   function renderAllImmediate() {
     clearReplayTimers();
     replayMode = false;
     replayRunning = false;
     replayQueue = getFilteredMessages();
-    replayCursor = replayQueue.length;
-    var inner = $('chat-inner');
-    var frag = document.createDocumentFragment();
-    var lastPhase = -1;
-    for (var i = 0; i < replayQueue.length; i++) {
-      var m = replayQueue[i];
-      if (m.phase !== lastPhase) {
-        frag.appendChild(buildPhaseDivider(m.phase));
-        lastPhase = m.phase;
-      }
-      frag.appendChild(buildBubble(m, false));
-    }
-    inner.innerHTML = '';
-    inner.appendChild(frag);
+    renderedCount = 0;
+    renderedLastPhase = -1;
+    $('chat-inner').innerHTML = '';
     $('empty-box').hidden = replayQueue.length > 0;
     $('arch-teaser').hidden = !(curFilter === 'all' && !curKw);
-    updateDockUi();
+    if (replayQueue.length > 0) {
+      appendNextBatch(BATCH_SIZE);
+    } else {
+      replayCursor = 0;
+      updateLoadMoreUi();
+      updateDockUi();
+    }
   }
+
+  $('load-more-btn').addEventListener('click', function () {
+    appendNextBatch(renderedCount + BATCH_SIZE);
+  });
+  $('chat-stream').addEventListener('scroll', function () {
+    if (replayMode || renderedCount >= replayQueue.length) return;
+    var st = $('chat-stream');
+    if (st.scrollTop + st.clientHeight >= st.scrollHeight - 420) {
+      appendNextBatch(renderedCount + BATCH_SIZE);
+    }
+  });
 
   var lastRenderedPhase = -1;
   function playAt(idx, autoChain) {
@@ -1078,6 +1125,7 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
     replayCursor = 0;
     lastRenderedPhase = -1;
     $('chat-inner').innerHTML = '';
+    $('load-more-wrap').hidden = true;
     $('arch-teaser').hidden = true;
     $('empty-box').hidden = true;
     updateDockUi();
@@ -1149,6 +1197,14 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
         if (replayMode) renderAllImmediate();
         closeSidebar();
         var sec = $('phase-sec-' + ph.id);
+        if (!sec) {
+          var idx = -1;
+          for (var k = 0; k < replayQueue.length; k++) {
+            if (replayQueue[k].phase === ph.id) { idx = k; break; }
+          }
+          if (idx >= 0) appendNextBatch(Math.min(replayQueue.length, idx + BATCH_SIZE));
+          sec = $('phase-sec-' + ph.id);
+        }
         if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
       var pBtn = document.createElement('button');
