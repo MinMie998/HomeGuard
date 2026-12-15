@@ -358,6 +358,14 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
 .msg-body pre code{background:none;border:none;color:inherit;padding:0}
 .expand-btn{justify-self:start;padding:4px 11px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface-2);color:var(--primary);font-size:12px;font-weight:700;cursor:pointer}
 .expand-btn:hover{border-color:var(--primary)}
+.art-box{margin-top:10px;padding:9px 11px;border:1px dashed var(--line-strong);border-radius:10px;background:var(--surface-2)}
+.art-title{font-size:12px;font-weight:800;color:var(--primary);margin-bottom:6px}
+.art-list{display:flex;flex-wrap:wrap;gap:6px}
+.art-chip{display:inline-flex;gap:6px;align-items:baseline;padding:3px 9px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);font-size:12px;text-decoration:none;color:inherit}
+.art-chip b{font-weight:700}
+.art-chip code{font-size:11px;opacity:.75}
+a.art-chip:hover{border-color:var(--primary)}
+.art-ref{border-bottom:1px dotted var(--primary);font-weight:600}
 .prog-box{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--ink-2)}
 .prog-box summary{cursor:pointer;padding:6px 10px;font-weight:650;list-style:none}
 .prog-box summary::-webkit-details-marker{display:none}
@@ -761,7 +769,22 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
     return esc(s)
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<span class="art-ref">$1</span>');
+  }
+  function extractArtifacts(text) {
+    var seen = {}, out = [];
+    var parts = String(text || '').split(/```/);
+    for (var i = 0; i < parts.length; i += 2) {
+      var re = /\[([^\]]+)\]\(([^)\s]+)\)/g, mm;
+      while ((mm = re.exec(parts[i]))) {
+        var key = mm[1] + '|' + mm[2];
+        if (seen[key]) continue;
+        seen[key] = 1;
+        out.push({ label: mm[1], target: mm[2], url: /^https?:\/\//.test(mm[2]) });
+      }
+    }
+    return out;
   }
   function renderMd(raw) {
     var parts = String(raw || '').split(/```/);
@@ -958,6 +981,27 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
         exp.textContent = clamped ? '展开完整回复（' + m.text.length + ' 字）' : '收起长回复';
       });
       bubble.appendChild(exp);
+    }
+
+    var arts = extractArtifacts(m.text);
+    if (arts.length) {
+      var ab = document.createElement('div');
+      ab.className = 'art-box';
+      var at = document.createElement('div');
+      at.className = 'art-title';
+      at.textContent = '📦 本轮产物 / 引用（' + arts.length + '）';
+      var al = document.createElement('div');
+      al.className = 'art-list';
+      for (var q = 0; q < arts.length; q++) {
+        var ch = document.createElement(arts[q].url ? 'a' : 'span');
+        ch.className = 'art-chip';
+        if (arts[q].url) { ch.href = arts[q].target; ch.target = '_blank'; ch.rel = 'noopener'; }
+        ch.innerHTML = '<b>' + esc(arts[q].label) + '</b>' + (arts[q].url ? '' : '<code>' + esc(arts[q].target) + '</code>');
+        al.appendChild(ch);
+      }
+      ab.appendChild(at);
+      ab.appendChild(al);
+      bubble.appendChild(ab);
     }
 
     if (m.images && m.images.length) {
