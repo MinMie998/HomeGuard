@@ -1,5 +1,7 @@
 # HomeGuard
 
+**[在线图文手册](https://minmie998.github.io/HomeGuard/)** · [在线上位机沙盒](https://minmie998.github.io/HomeGuard/demo/index.html) · [Markdown 目录](website/README.md) · [LVGL 模拟器](website/pages/display.md)
+
 基于 STM32F429I-Discovery 的课程安防项目。STM32 负责超声波测距、IMU 门状态、声光告警和板载 LVGL 界面。电脑通过串口接收遥测。ESP32-S3 网关可通过 Wi-Fi 向手机提供实时读数。
 
 | 目录 | 当前内容 |

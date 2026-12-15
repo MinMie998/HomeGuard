@@ -1,0 +1,25 @@
+:root{--vp-c-brand-1:#ad471c;--vp-c-brand-2:#91390f;--vp-c-brand-3:#aa481a;--vp-c-brand-soft:#eb75271a}
+.dark{--vp-c-brand-1:#ffad76;--vp-c-brand-2:#ffbc94;--vp-c-brand-3:#bd5224}
+.cover{max-width:1192px;margin:auto;padding:32px 32px 70px}
+.lead{display:grid;grid-template-columns:1.5fr 1fr;align-items:center;background:radial-gradient(ellipse at 85% 90%,#324548,transparent 50%),#132129;color:#fff8eb;border-radius:24px;padding:48px 6%;gap:24px}
+.eyebrow,.paths b,.lead figcaption{font:600 12px/1.6 var(--vp-font-family-mono);letter-spacing:1px;color:#ffb47f}
+.lead h1{font-size:clamp(46px,6.4vw,82px);font-weight:750;line-height:1.15;letter-spacing:-.055em;margin:16px 0 12px}
+.lead h1 span{color:#ff9854}
+.lead h2{font-size:clamp(21px,2.2vw,30px);line-height:1.45;font-weight:600}
+.copy p{margin:18px 0 26px;color:#c4d1d5;max-width:443px;line-height:1.9}
+.buttons{display:flex;gap:12px;flex-wrap:wrap}
+.buttons a{font-weight:600;font-size:15px;border:1px solid #9caaad77;padding:12px 20px;border-radius:9px}
+.buttons a:first-child{background:#ffac72;color:#20190e;border-color:transparent}
+.buttons a:hover{box-shadow:0 0 0 2px #ffc899}
+.copy small{display:block;margin-top:14px;color:#aabec4}
+.lead figure{margin:auto}
+.screen{background:#0d161b;border:9px solid #081116;box-shadow:0 16px 40px #0006;border-radius:18px;overflow:hidden;width:258px;height:338px;display:grid;place-items:center}
+.lead figcaption{display:flex;justify-content:space-between;margin-top:17px;color:#bdced3;letter-spacing:0}
+.lead figcaption button{color:#ffb47f}
+.paths{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin:38px 2%}
+.paths a{padding-top:16px;border-top:1px solid var(--vp-c-divider)}
+.paths b,.paths a:hover h3{color:var(--vp-c-brand-1)}
+.paths h3{font-size:21px;font-weight:650;margin:10px 0}
+.paths span{float:right;font-weight:400}
+.paths p{color:var(--vp-c-text-2);font-size:15px;line-height:1.8}
+@media(max-width:800px){.cover{padding:16px}.lead,.paths{grid-template-columns:1fr}.lead{padding:32px 20px}.paths{gap:18px}.buttons a{padding:10px 12px;font-size:14px}.lead h1{font-size:clamp(34px,11vw,60px)}.copy p{font-size:15px}}

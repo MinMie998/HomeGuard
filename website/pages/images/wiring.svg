@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="666" viewBox="0 0 800 666" role="img"><title>F429  /  信号方向与接线</title>
+<rect width="100%" height="100%" rx="18" fill="#12232c"/><g font-family="Segoe UI,Microsoft YaHei,sans-serif" fill="#fcf4e9" font-size="20"><text x="28" y="44" font-weight="bold" font-size="24">F429  /  信号方向与接线</text>
+<g transform="translate(0 68)" text-anchor="middle">
+<rect x="22" width="235" height="62" rx="10" fill="#26404c"/><rect x="543" width="235" height="62" rx="10" fill="#26404c"/>
+<text x="140" y="39">PC8</text><text x="660" y="39">HC-SR04</text>
+<path d="M258 40H539l-9 -6m9 6l-9 6" stroke="#ffa362" fill="none" stroke-width="2"/>
+<text x="400" y="28" fill="#ffc28d" font-size="18">TRIG</text></g>
+<g transform="translate(0 150)" text-anchor="middle">
+<rect x="22" width="235" height="62" rx="10" fill="#26404c"/><rect x="543" width="235" height="62" rx="10" fill="#26404c"/>
+<text x="140" y="39">HC-SR04 · ECHO</text><text x="660" y="39">PA5 · TIM2_CH1</text>
+<path d="M258 40H539l-9 -6m9 6l-9 6" stroke="#ffa362" fill="none" stroke-width="2"/>
+<text x="400" y="28" fill="#ffc28d" font-size="18">分压至 3.3 V 逻辑</text></g>
+<g transform="translate(0 232)" text-anchor="middle">
+<rect x="22" width="235" height="62" rx="10" fill="#26404c"/><rect x="543" width="235" height="62" rx="10" fill="#26404c"/>
+<text x="140" y="39">PA8 / PC9</text><text x="660" y="39">MPU6050 · 0x68</text>
+<path d="M258 40H539l-9 -6m9 6l-9 6" stroke="#ffa362" fill="none" stroke-width="2"/>
+<text x="400" y="28" fill="#ffc28d" font-size="18">SCL / SDA 双向总线</text></g>
+<g transform="translate(0 314)" text-anchor="middle">
+<rect x="22" width="235" height="62" rx="10" fill="#26404c"/><rect x="543" width="235" height="62" rx="10" fill="#26404c"/>
+<text x="140" y="39">PB7</text><text x="660" y="39">有源蜂鸣器 IN</text>
+<path d="M258 40H539l-9 -6m9 6l-9 6" stroke="#ffa362" fill="none" stroke-width="2"/>
+<text x="400" y="28" fill="#ffc28d" font-size="18">低电平有效</text></g>
+<g transform="translate(0 396)" text-anchor="middle">
+<rect x="22" width="235" height="62" rx="10" fill="#26404c"/><rect x="543" width="235" height="62" rx="10" fill="#26404c"/>
+<text x="140" y="39">PA9 · USART1</text><text x="660" y="39">USB 串口 RX</text>
+<path d="M258 40H539l-9 -6m9 6l-9 6" stroke="#ffa362" fill="none" stroke-width="2"/>
+<text x="400" y="28" fill="#ffc28d" font-size="18">115200   8N1</text></g>
+<g transform="translate(0 478)" text-anchor="middle">
+<rect x="22" width="235" height="62" rx="10" fill="#26404c"/><rect x="543" width="235" height="62" rx="10" fill="#26404c"/>
+<text x="140" y="39">PC12 · UART5</text><text x="660" y="39">ESP32-S3 · GPIO18</text>
+<path d="M258 40H539l-9 -6m9 6l-9 6" stroke="#ffa362" fill="none" stroke-width="2"/>
+<text x="400" y="28" fill="#ffc28d" font-size="18">115200   8N1</text></g>
+<g transform="translate(0 560)" text-anchor="middle">
+<rect x="22" width="235" height="62" rx="10" fill="#26404c"/><rect x="543" width="235" height="62" rx="10" fill="#26404c"/>
+<text x="140" y="39">STM32 GND</text><text x="660" y="39">各模块 GND</text>
+<path d="M258 40H539l-9 -6m9 6l-9 6" stroke="#ffa362" fill="none" stroke-width="2"/>
+<text x="400" y="28" fill="#ffc28d" font-size="18">公共参考地</text></g></g></svg>
