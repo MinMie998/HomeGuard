@@ -1,127 +1,130 @@
+<div align="center">
+
 # HomeGuard
 
-HomeGuard 是一个以 **STM32F429I-Discovery** 为主控的课程安防项目。STM32 读取 HC-SR04 和 MPU6050，执行距离告警、门状态判断和板载 LVGL 显示。ESP32-S3 将遥测提供给 Android 手机端。电脑端包含 C# 串口监视器、Web 图形界面、彩色终端，以及供 Web 和终端共享串口的 Node.js 服务。
+**一套基于 STM32F429 的软硬件协同智能门禁与安防系统**
 
-## 项目入口
+超声波防尾随测距 · 门角解算与破门告警 · 手机 NFC 虚拟门卡 · ESP32 无线网关 · 多端上位机实时监控
 
-[在线项目手册](https://minmie998.github.io/HomeGuard/) · [项目开发过程](https://minmie998.github.io/HomeGuard/journey.html) · [电脑端工具总览](website/pages/desktop.md) · [串口协议实验室](https://minmie998.github.io/HomeGuard/protocol.html)
+<p>
+  <a href="https://minmie998.github.io/HomeGuard/"><img src="https://img.shields.io/badge/在线项目手册-VitePress-0f766e?style=for-the-badge" alt="在线项目手册"></a>
+  <a href="https://minmie998.github.io/HomeGuard/demo/index.html"><img src="https://img.shields.io/badge/Web_仪表盘-在线沙盒体验-2563eb?style=for-the-badge" alt="Web 在线沙盒"></a>
+  <a href="https://github.com/MinMie998/HomeGuard/releases"><img src="https://img.shields.io/badge/Android_App-下载_APK-16a34a?style=for-the-badge" alt="Android Releases"></a>
+  <a href="https://minmie998.github.io/HomeGuard/journey.html"><img src="https://img.shields.io/badge/开发历程-完整实录-d97706?style=for-the-badge" alt="开发历程"></a>
+</p>
 
-> **C# 串口监视器源码已经在仓库中。**入口是 [`desktop/monitor/Monitor.cs`](desktop/monitor/Monitor.cs)，用 [`build.ps1`](desktop/monitor/build.ps1) 编译。仓库不附带 `.exe`，本地构建会生成 `desktop/dist/HomeGuardMonitor.exe`，`dist/` 目录由 Git 忽略。
+</div>
 
-## 系统数据流
+---
+
+## 这个项目能做什么？
+
+HomeGuard 围绕“家门入口安全”打通了从**板端感知**到**无线传输**再到**手机/电脑多端监控**的完整链路：
+
+- **门前靠近提醒**：通过 HC-SR04 超声波实时测距，人员靠近设定阈值时触发近距警戒。
+- **门体姿态与破门告警**：通过 MPU6050 解算相对门角；未授权状态下强行推门会立即触发板载红光告警与蜂鸣器间歇短鸣，支持屏幕一键静音或合法开门授权。
+- **手机 NFC 门卡与远程查看**：Android App 内置虚拟门卡册（HCE），并通过 ESP32-S3 Wi-Fi 网关实时查看门角、距离和告警状态，支持局域网自动寻址与多线路应用内更新。
+- **三套电脑上位机，按需选用**：轻量看数用单文件 **C# 监视器**，图形演示用零编译 **Web 仪表盘**，高频录制与卡顿排查用 **Node 后端 + 彩色终端 TUI**。
+
+---
+
+## 界面与实机效果
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="website/pages/images/web.png" alt="Web 图形仪表盘" width="100%"><br/>
+      <sub><b>Web 图形上位机</b>（3D 门态 + 2.5D 雷达 + 实时波形，支持浏览器直连或在线沙盒）</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="website/pages/images/terminal3.png" alt="彩色终端 TUI" width="100%"><br/>
+      <sub><b>彩色终端 TUI</b>（多主题切换、串口/RTT 实时采集、F8 标记与回放）</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="website/pages/images/02_security_standby.png" alt="板载 LVGL 待机界面" width="46%">
+      <img src="website/pages/images/03_security_alert_forced.png" alt="板载 LVGL 破门告警" width="46%"><br/>
+      <sub><b>STM32 板载 LVGL 界面</b>（待机守卫 vs 破门告警，同步复用至 Windows 模拟器）</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="website/pages/images/app-monitor-alert.jpg" alt="Android 实时监控" width="30%">
+      <img src="website/pages/images/app-cards.jpg" alt="Android 虚拟门卡" width="30%">
+      <img src="website/pages/images/app-updater.jpg" alt="Android 多线路更新" width="30%"><br/>
+      <sub><b>Android 客户端</b>（实景门态监控 · 虚拟门卡册 · 多镜像测速更新）</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 系统架构
 
 ```mermaid
 flowchart LR
-    MCU[STM32F429]
-    CSharp[C# WinForms 监视器]
-    Web[Web 图形界面]
-    Node[Node.js / TypeScript 遥测服务]
-    TUI[彩色终端 TUI]
-    ESP[ESP32-S3 Wi-Fi 网关]
-    App[Android App]
+    STM32["STM32F429 主控<br/>测距 · 门角解算 · 告警 · LVGL 屏显"]
+    ESP32["ESP32-S3 网关<br/>Wi-Fi 配网 · HTTP 状态接口"]
+    APP["Android 手机端<br/>实时监控 · NFC 虚拟门卡"]
+    CS["C# 串口监视器<br/>轻量单文件"]
+    NODE["Node.js 共用后端<br/>串口独占 · HTTP / SSE"]
+    WEB["Web 图形仪表盘<br/>沙盒 / Web Serial / SSE"]
+    TUI["彩色终端 TUI<br/>实时监测 · 录制与回放"]
 
-    MCU -- "PA9 · HG1 文本" --> CSharp
-    MCU -- "PA9 · 二进制 v1" --> Web
-    MCU -- "PA9 · 二进制 v1" --> Node
-    Node -- "HTTP / SSE" --> Web
-    Node -- "HTTP" --> TUI
-    MCU -- "PC12 · 二进制 v1" --> ESP
-    ESP -- "HTTP /api/state" --> App
+    STM32 -- "串口 (文本)" --> CS
+    STM32 -- "串口 (二进制)" --> NODE
+    STM32 -. "Web Serial 直连" .-> WEB
+    NODE --> WEB
+    NODE --> TUI
+    STM32 -- "板间串口" --> ESP32
+    ESP32 -- "Wi-Fi / HTTP" --> APP
 ```
 
-STM32 的 PA9 编译目标决定电脑串口输出文本还是二进制。C# 监视器读取文本 `HG1`，Web 直连和 TUI 串口模式读取二进制 v1。Web 与 TUI 如需同时查看同一个 COM 口，由 Node 服务独占串口并通过 HTTP/SSE 分发。
+> 硬件通信细节与帧格式见 [`stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md`](stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md) 与 [`docs/BACKEND_HANDOFF.md`](docs/BACKEND_HANDOFF.md)。
 
-## 电脑端上位机
+---
 
-| 工具 | 代码与语言 | 数据与用途 | 快速启动 |
+## 仓库目录一览
+
+| 目录 | 负责什么 | 技术栈 | 详细文档 |
 |---|---|---|---|
-| **C# 串口监视器** | [`desktop/monitor/`](desktop/monitor/) · C# WinForms | 读取 STM32 的 `HG1` 文本行，显示测距、门角、门状态、告警和静音状态 | 运行 [`build.ps1`](desktop/monitor/build.ps1)，再启动 `desktop/dist/HomeGuardMonitor.exe` |
-| **Web 图形界面** | [`desktop/frontend/`](desktop/frontend/) · HTML、CSS、JavaScript | 模拟数据、浏览器 Web Serial 直连，或订阅 Node 服务的 SSE | 双击 [`start_ui.bat`](desktop/frontend/start_ui.bat) |
-| **Node 遥测服务** | [`desktop/backend/`](desktop/backend/) · Node.js、TypeScript | 独占二进制串口，解码 v1 帧，提供 `/api/state` 和 `/api/events` | 在目录内运行 `npm ci`、`npm run build`，再启动服务 |
-| **彩色终端 TUI** | [`desktop/backend/src/cli/`](desktop/backend/src/cli/) · TypeScript | 实时查看串口、RTT 或 HTTP 数据，支持记录、标记、回放和分析 | 双击 [`HomeGuard.cmd`](desktop/HomeGuard.cmd) |
+| [`stm32/`](stm32/Projects/HomeGuard_F429/README.md) | 主控固件、传感器驱动、安防状态机、LVGL 界面及 Windows 模拟器 | C · Keil µVision · LVGL · SDL2 | [STM32 工程说明](stm32/Projects/HomeGuard_F429/README.md) |
+| [`esp32/`](esp32/README.md) | Wi-Fi 无线网关、手机配网页、HTTP 状态接口 | C · ESP-IDF | [ESP32 网关说明](esp32/README.md) |
+| [`app/`](app/README.md) | Android 监控与 NFC 门卡客户端 | Kotlin · Jetpack Compose | [Android App 说明](app/README.md) |
+| [`desktop/`](desktop/README.md) | 电脑端工具集：C# 监视器（`monitor/`）、Web 仪表盘（`frontend/`）、Node 后端与彩色终端（`backend/`） | C# · HTML/JS · TypeScript/Node | [桌面端架构与导航](desktop/README.md) |
+| [`simulator/`](simulator/Simulator/README.md) | 早期暖色玄关动画独立原型（SDL2） | C/C++ · SDL2 | [暖色原型说明](simulator/Simulator/README.md) |
+| [`website/`](website/README.md) | VitePress 在线图文手册、交互协议实验室与开发实录 | VitePress · Vue · Markdown | [文档站说明](website/README.md) |
+| [`tests/`](tests/) · [`tools/`](tools/rtt/README.md) | 主机侧逻辑单元测试、RTT 卡顿诊断采集脚本 | C · Python · PowerShell | [RTT 诊断说明](tools/rtt/README.md) |
+| [`docs/`](docs/dependencies.md) | 环境依赖清单、跨端协议交接与代码审查记录 | Markdown | [构建依赖清单](docs/dependencies.md) |
 
-### C# 监视器快速开始
+---
 
-在 Windows PowerShell 中从仓库根目录执行：
+## 快速开始
 
-```powershell
-# 编译生成 desktop/dist/HomeGuardMonitor.exe
-.\desktop\monitor\build.ps1
+没有硬件也能直接体验；需要连开发板时按目标模块进入对应 README 即可。
 
-# 用仓库样例离线检查解析和界面输出，生成 PNG 到临时目录
-$exe = (Resolve-Path .\desktop\dist\HomeGuardMonitor.exe).Path
-$image = Join-Path $env:TEMP 'HomeGuardMonitor-sample.png'
-& $exe --test $image .\desktop\monitor\sample.txt
-if ($LASTEXITCODE -ne 0) { throw 'C# monitor sample check failed' }
+### 1. 无硬件直接试玩
+- **在线体验**：直接打开 [Web 仪表盘在线沙盒](https://minmie998.github.io/HomeGuard/demo/index.html) 或 [交互式串口协议实验室](https://minmie998.github.io/HomeGuard/protocol.html)。
+- **本地启动 Web 仪表盘**：双击 [`desktop/frontend/start_ui.bat`](desktop/frontend/start_ui.bat)，访问 `http://localhost:5173`。
 
-# 连接开发板
-& $exe
-```
+### 2. 启动电脑端上位机（Windows）
+- **C# 轻量串口监视器**（无需 Node.js / VS，单文件直编）：
+  ```powershell
+  .\desktop\monitor\build.ps1
+  .\desktop\dist\HomeGuardMonitor.exe
+  ```
+  > 详细接线、COM 口要求与无硬件离线自测见 [`desktop/monitor/README.md`](desktop/monitor/README.md)。
+- **彩色终端 TUI / 多窗共享串口**：双击 [`desktop/HomeGuard.cmd`](desktop/HomeGuard.cmd)，或进入 [`desktop/backend/`](desktop/backend/README.md) 运行 `npm ci && npm run build`。
 
-构建脚本使用 Windows 的 .NET Framework 4.x C# 编译器，监视器是独立单文件程序，不需要 Node.js、npm 或 Visual Studio。接板时选择实际 COM 口，开发板需烧录 `HomeGuard_LVGL` 文本目标，串口参数为 115200、8N1。USB 转串口模块的 RX 接 PA9，GND 共地，逻辑电平为 3.3 V。同一个 COM 口不能同时被串口助手和监视器打开。字段与单位见 [C# 监视器说明](website/pages/monitor.md)。
+### 3. 编译固件与手机端
+- **STM32**：按 [构建依赖](docs/dependencies.md) 准备好 ST 官方固件包后，用 Keil 打开 [`HomeGuard_LVGL.uvprojx`](stm32/Projects/HomeGuard_F429/MDK-ARM/HomeGuard_LVGL.uvprojx) 编译烧录（`HomeGuard_LVGL` 输出文本，`HomeGuard_LVGL_Binary` 输出二进制）。
+- **ESP32-S3**：在 ESP-IDF 终端进入 `esp32/` 执行 `idf.py build` 与 `idf.py -p COMx flash monitor`。
+- **Android App**：直接到 [GitHub Releases](https://github.com/MinMie998/HomeGuard/releases) 下载成品 APK，或在 `app/` 目录运行 `.\gradlew.bat :mobile:assembleDebug`。
 
-Web 和 Node 后端的目录、协议和编译关系见 [电脑端源码导航](desktop/README.md)。无开发板体验 Web 仪表盘可打开[在线沙盒](https://minmie998.github.io/HomeGuard/demo/index.html)。
+---
 
-## 子系统、语言与构建入口
+## 更多文档与记录
 
-| 子系统 | 目录 | 主要语言与工具 | 入口说明 |
-|---|---|---|---|
-| STM32 固件 | [`stm32/Projects/HomeGuard_F429/`](stm32/Projects/HomeGuard_F429/) | C、Keil µVision、ARM Compiler 5、LVGL | [`README`](stm32/Projects/HomeGuard_F429/README.md) · [接线与验收](website/pages/hardware.md) |
-| ESP32-S3 网关 | [`esp32/`](esp32/) | C、ESP-IDF | [连线、配网与构建](esp32/README.md) |
-| Android App | [`app/`](app/) | Kotlin、Jetpack Compose、Gradle | [架构、构建和 API](app/README.md) |
-| C# 监视器 | [`desktop/monitor/`](desktop/monitor/) | C#、WinForms、.NET Framework 4.x | [源码](desktop/monitor/Monitor.cs) · [构建脚本](desktop/monitor/build.ps1) · [样例](desktop/monitor/sample.txt) |
-| Web 上位机 | [`desktop/frontend/`](desktop/frontend/) | HTML、CSS、JavaScript | [页面](desktop/frontend/index.html) · [使用说明](desktop/frontend/README.md) |
-| Node 后端与终端 | [`desktop/backend/`](desktop/backend/) | TypeScript、Node.js、npm | [后端说明](desktop/backend/README.md) · [终端操作](desktop/backend/TUI.md) |
-| 板载界面模拟器 | [`stm32/Projects/HomeGuard_F429/PcSimulator/`](stm32/Projects/HomeGuard_F429/PcSimulator/) | C/C++、LVGL、SDL2、CMake | Windows 上复用板端 LVGL 界面，见[构建说明](website/pages/display.md) |
-| 文档站 | [`website/`](website/) | Markdown、Vue、VitePress | [章节索引和本地预览](website/README.md) |
-
-## 快速构建其他模块
-
-### Web 与 Node 服务
-
-```powershell
-# 终端 A，在仓库根目录启动 Web 界面
-.\desktop\frontend\start_ui.bat
-
-# 终端 B，启动无硬件演示后端
-Set-Location desktop\backend
-npm.cmd ci
-npm.cmd run build
-npm.cmd start -- --demo --origin http://localhost:5173
-```
-
-要接开发板，将 `--demo` 换成 `--port COM5` 并填入实际端口。相同 COM 口不能同时交给 C# 监视器、串口助手或浏览器直连。
-
-### STM32
-
-在 Keil 打开 [`HomeGuard_LVGL.uvprojx`](stm32/Projects/HomeGuard_F429/MDK-ARM/HomeGuard_LVGL.uvprojx)。选择 `HomeGuard_LVGL` 可向 PA9 输出 `HG1` 文本，选择 `HomeGuard_LVGL_Binary` 输出二进制 v1。PC12 均向 ESP32 输出二进制 v1。首次构建需按[依赖说明](docs/dependencies.md#stm32-固件)导入 ST 官方固件包。
-
-### ESP32-S3
-
-在加载 ESP-IDF 的终端进入 `esp32`，运行 `idf.py build`。烧录前确认实际 COM 号，再执行 `idf.py -p COMx flash monitor`。接线和手机配网见 [ESP32 README](esp32/README.md)。
-
-### Android
-
-Android 工程位于 `app/mobile/`。JDK、Android SDK 和 Gradle 环境准备好后，在 `app` 目录运行：
-
-```powershell
-.\gradlew.bat :mobile:testDebugUnitTest :mobile:assembleDebug
-```
-
-完整环境、签名发布和网关 API 说明见 [App README](app/README.md)。
-
-## 当前实现范围
-
-- STM32 本地执行测距、门角与声光告警；触屏授权用于课程演示。
-- `HomeGuard_LVGL` 文本目标供 C# 监视器和普通串口助手读取。C# 监视器当前只读 `HG1`，不解析二进制 v1，也不发送控制命令。
-- Web 和终端支持二进制 v1，Node 服务可共享串口给多个客户端。
-- ESP32 网关通过 UART 接收 STM32 状态并提供只读 HTTP API，Android 端连接网关。
-- C# 和 Node 的可执行文件均在本机从仓库源码构建。`desktop/dist/` 属于忽略目录，GitHub 仓库发布源码、脚本与样例，不包含本机 EXE。
-- PIR、RC522 实读卡和 STM32 OTA 不属于当前演示主流程。FreeRTOS 保留独立实验工程，实机主流程以裸机工程为准。
-
-## 项目资料
-
-- [项目开发过程与交付记录](https://minmie998.github.io/HomeGuard/journey.html)
-- [完整目录与构建依赖](website/README.md) · [上位机源码导航](desktop/README.md)
-- [MCU 串口协议](stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md) · [后端交接规范](docs/BACKEND_HANDOFF.md)
-- [构建依赖](docs/dependencies.md) · [审查记录](docs/review.md)
+- **在线图文手册**：[https://minmie998.github.io/HomeGuard/](https://minmie998.github.io/HomeGuard/)
+- **项目开发历程**：[5 个阶段演进路线](https://minmie998.github.io/HomeGuard/journey.html) · [完整原始对话实录](https://minmie998.github.io/HomeGuard/history.html)
+- **桌面端全量说明**：[三款上位机架构与编译清单](desktop/README.md)
+- **环境与协议**：[构建依赖](docs/dependencies.md) · [跨端接口交接](docs/BACKEND_HANDOFF.md) · [串口协议](stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md)

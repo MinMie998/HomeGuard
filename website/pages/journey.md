@@ -1,161 +1,90 @@
 # HomeGuard 项目开发过程
 
-这份记录把项目对话整理成一条可以跟着复查的开发过程。每个阶段都说明当时提出的问题、讨论后采用的方案、留下的代码或资料，以及验证到了哪一步。原始消息的完整措辞和时间顺序仍保留在[对话档案](https://minmie998.github.io/HomeGuard/history.html)中，适合查找某次具体问答。
+这一页按时间顺序串起 HomeGuard 从一份课程任务书、一块 STM32F429 开发板，一步步演进成“板端 + 无线网关 + 手机 App + 多端电脑上位机”的全过程。每个阶段只讲三件事：**当时卡在什么问题、最后选了什么方案、留下了哪些代码和验证结果**。
 
-下文的日期和时分取自原始对话时间戳，表示沟通发生时间，不代表每条代码改动的精确起止时刻。
+如果想翻看逐字逐句的原始聊天和截图，可以直接打开 [完整对话档案](https://minmie998.github.io/HomeGuard/history.html)。
 
-项目从课程任务书和 STM32F429I-Discovery 起步，逐步加入板载触摸、HC-SR04、MPU6050、LVGL、ESP32-S3 网关、Android App 和电脑端工具。开发过程包含多次方案讨论和返工，因此下文把“已经生成”“已编译”“模拟器验证”和“实板验证”分开写。
+---
 
-## 01　从任务书到能点准屏幕
+## 阶段 01 · 从任务书到能点准屏幕
+> **12 月 2 日 08:48 – 09:22**
 
-**时间**　对话记录为 12 月 2 日 08:48–09:22
+刚拿到课程任务书和 STM32F429I-Discovery 开发板时，先把板子自带的资源（LCD、SDRAM、STMPE811 触摸、LED、按键）和需要外接的传感器分开，搭出了独立 Keil 工程 `HomeGuard_F429`。
 
-| 时间 | 你提出的事 | 随后形成的结果 |
+最先攻克的是屏幕和触摸：第一版只打印坐标数字，测起来不直观，于是很快改成 **3×3 九宫格点击方块**，点偏、漏触一眼就能看出来。实测发现触点整体偏左后，把校准流程改成左右两点横向校准，并把默认读数和校准结果直接打到串口里留档。
+
+- **阶段产物**：独立 Keil 工程、板载 LCD/触摸驱动封装、九宫格测试页、两点横向校准与串口日志（详见 [手记 01 · 建工程与触摸校准](./journal.md)）。
+- **验证状态**：实板反复点按确认定位正常，Keil 编译与主机触摸逻辑测试通过。
+
+---
+
+## 阶段 02 · 接入传感器，划清板端与上位机协议
+> **12 月 2 日 09:25 – 21:20**
+
+屏幕点准后，陆续接上超声波模块（HC-SR04）和六轴传感器（MPU6050），并把板端代码拆分成 `App / BSP / UI / Comm` 四个清晰模块。针对门角漂移问题，加入了关门静置归零、陀螺仪零偏估计和按采样间隔积分的算法；蜂鸣器也补齐了短鸣、间隔和静音控制。
+
+在讨论“上位机怎么收数据”时出现了一个很实际的分歧：串口助手看纯文本方便，但图形化上位机需要稳定高效的二进制帧。最后拍板**保留两个 Keil 编译目标**，共用一套传感器和业务逻辑，通过宏 `HOMEGUARD_BINARY_TELEMETRY` 切换 `HG1` 文本输出和 `v1` 二进制帧，并写清了跨端接口交接文档。
+
+- **阶段产物**：
+  - [HC-SR04 驱动](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/BSP/hc_sr04.c)、[MPU6050 驱动](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/BSP/mpu6050.c)、[门角解算](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/App/imu_motion.c) 与 [安防状态机](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/App/security.c)
+  - 双 Keil 编译目标（`HomeGuard_LVGL` 文本版 / `HomeGuard_LVGL_Binary` 二进制版）
+  - [MCU 串口协议](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md) 与 [后端接口交接](https://github.com/MinMie998/HomeGuard/blob/main/docs/BACKEND_HANDOFF.md)
+  - 延伸阅读：[测距、门角与告警](./firmware.md) · [串口协议实验室](./protocol.md) · [Node 后端说明](./backend.md)
+- **验证状态**：双目标编译与主机逻辑测试通过，协议字段与上位机解码对齐。
+
+---
+
+## 阶段 03 · LVGL 界面重构、ESP32 网关与 Android 客户端
+> **12 月 8 日 10:48 – 22:07**
+
+板载屏幕只有 240×320，电阻触摸也不适合复杂操作。为了避免盲目在板子上反复烧录调 UI，这一阶段先用 Windows SDL2 模拟器按真实像素比例预览和打磨界面，把主守卫页、传感器页、触摸校准页和性能监控页拆开，板端和 PC 模拟器直接复用同一份 LVGL UI 代码；早期的暖色玄关动效则单独保留为视觉原型。
+
+与此同时，系统向外扩展到了无线端和手机端：ESP32-S3 通过板间串口接收 STM32 数据，提供配网页和 HTTP 状态接口；Android App 实现了实景玄关监控、NFC HCE 虚拟门卡册、局域网自动搜索网关和多镜像线路应用内更新。期间也讨论了 OTA 和 RTOS——OTA 最终归档不纳入主线，FreeRTOS 保留为独立实验分支，实机演示以稳定可控的裸机工程为准。
+
+- **阶段产物**：
+  - [板载 LVGL 界面与 Windows 模拟器](./display.md)（源码：[screen_lvgl.c](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/UI/Lvgl/screen_lvgl.c)）
+  - [暖色玄关动画原型](./prototype.md)
+  - [ESP32-S3 网关与配网](./wireless.md)（源码：[main.c](https://github.com/MinMie998/HomeGuard/blob/main/esp32/main/main.c)）
+  - [Android 客户端说明](./android.md)（源码：[app/mobile/src/main](https://github.com/MinMie998/HomeGuard/tree/main/app/mobile/src/main)）
+- **验证状态**：Windows 模拟器、Web 沙盒与 Android 单元测试/真机安装验收通过；端到端长时间联调持续跟进。
+
+---
+
+## 阶段 04 · 工程可交接化、RTT 诊断与彩色终端 TUI
+> **12 月 11 日 – 12 月 13 日**
+
+随着模块增多，这一阶段的重点转向“好排查、好交接”。一方面建立起 ST-LINK RTT 诊断采集方案，用来抓总线等待、采样延迟和界面卡顿；另一方面围绕你的日常调试习惯，迭代出了一款支持多主题切换、F8 时间窗标记、本地录制与回放的彩色终端上位机（TUI），并去掉了花哨冗余的交互，支持直接打包成单文件 Windows EXE。
+
+- **阶段产物**：
+  - [项目总览与接手入口](./start.md) · [性能诊断与拓展](./debug.md)
+  - [RTT 诊断工具](https://github.com/MinMie998/HomeGuard/blob/main/tools/rtt/README.md)
+  - [彩色终端 TUI 说明](./terminal.md)（源码：[main.ts](https://github.com/MinMie998/HomeGuard/blob/main/desktop/backend/src/cli/main.ts) · [view.ts](https://github.com/MinMie998/HomeGuard/blob/main/desktop/backend/src/cli/view.ts)）
+- **验证状态**：终端支持模拟数据源、录制与回放，可在无板环境下完整验证；RTT 实机抓包与总线压测需在硬件环境下运行。
+
+---
+
+## 阶段 05 · 回到裸机逐项上板，补齐 C# 监视器与文档站
+> **12 月 15 日 08:09 – 16:53**
+
+进入真机验收阶段，明确先用裸机目标逐项排查。遇到触屏失灵时先隔离其他外设定位恢复，随后按流程实测了蜂鸣器低电平触发与间歇短鸣、静音按钮、以及移除 RC522 后改由屏幕按钮触发合法开门的完整逻辑。
+
+针对首页门角偶发显示 `Unknown` 的问题，优化了 I²C 容错策略：短时读错先保留上次角度并自动重试，只有连续失败达到阈值才判定离线。上板测试通过后，为了方便零依赖快速看串口数据，又补了一款单文件直编的 **C# 串口监视器**，并同步完善了在线文档站。
+
+- **阶段产物**：
+  - 裸机实板可用固件与容错改进：[app_sensors.c](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/App/app_sensors.c) · [telemetry.c](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/Comm/telemetry.c)
+  - [C# 串口监视器](./monitor.md) · [电脑端上位机架构总览](./desktop.md)
+- **验证状态**：实板完成了触屏恢复、蜂鸣器与合法开门测试、门角异常重试修复与短时实机观察；后续可按 [构建与下载](./downloads.md) 继续复现和长稳测试。
+
+---
+
+## 讨论过但未纳入主线的取舍
+
+把这些“聊过但没上主线”的方案记下来，方便后续维护时不踩重复坑：
+
+| 方案 | 最终决定 | 原因 |
 |---|---|---|
-| 08:48 | 对照课程任务书，检查 F429 固件包支持什么 | 梳理必做任务，并把板载资源和外接模块分开 |
-| 08:51 | 参考旧工程创建新项目并取名 | 建立独立工程 `HomeGuard_F429` |
-| 08:56–09:09 | 先驱动屏幕和触摸，坐标反馈太难测 | 接入官方 LCD/触摸驱动，增加点击方块作为可视测试目标 |
-| 09:15–09:22 | 触点偏左，希望确认原因并固定参数 | 改为两点 X 轴校准，将默认读数和校准结果通过串口输出 |
-
-**当时要解决的问题**　先弄清课程任务、开发板自带什么，再创建独立工程。你选择先验证 LCD 和触摸，因为屏幕是后续传感器状态与告警反馈的主要入口。
-
-**讨论与实现**　先对照任务书和 ST 固件包，区分板载 LCD、SDRAM、STMPE811 触摸、LED、按键与外接传感器。新工程定名为 `HomeGuard_F429`。第一版显示坐标，随后改成 3×3 方块，让点击位置、误触和漏触可以直接观察。你反馈触摸偏左后，流程进一步改为左右两点校准，并把校准读数通过串口打印。
-
-**留下的产物**
-
-- 独立 Keil 工程和板载 LCD、触摸驱动封装。
-- 九宫格触摸测试界面与按压命中计数。
-- 两点横向校准、固定默认参数和串口校准日志。
-- [建工程与触摸校准手记](./journal.md)记录了具体坐标、换算方式和能复查的代码位置。
-
-**验证到了哪一步**　你实际按屏测试过方块和校准，确认定位改善。Keil 构建与触摸逻辑模拟测试通过。触摸延迟没有采集到毫秒级测量值，因此记录为主观手感反馈，不当作性能基准。
-
-## 02　接入超声波与 MPU6050，划清固件和上位机的接口
-
-**时间**　对话记录为 12 月 2 日 09:25–13:11、16:28–21:20
-
-| 时间 | 你提出的事 | 随后形成的结果 |
-|---|---|---|
-| 09:25–09:45 | 接 HC-SR04 和 MPU6050，确认 I²C 连线并显示数据 | 确认 IMU 型号为 MPU6050，接入读数和屏幕显示 |
-| 12:06–12:21 | 完善 IMU 零偏与滤波，先规划 IO 和代码结构 | 增加门角解算思路，开始整理 App、BSP、UI、Comm 模块 |
-| 12:31–13:06 | 讨论文本与二进制两种串口，要求前后端交接规范 | 定义双编译目标和遥测接口字段，写后端交接文档 |
-| 16:28–17:25 | 明确先做任务一、四、五，再讨论蜂鸣器和 LVGL | 细化告警流程，开始准备 Windows SDL2 界面验证 |
-| 18:38–19:30 | 移植 LVGL，解释屏幕接口和 Keil 目标差异 | 建立文本/Binary 目标，明确 `HOMEGUARD_BINARY_TELEMETRY` 的选择作用 |
-| 20:30–21:20 | 审查代码、分析栈和性能、规划交互反馈 | 修复审查发现的问题，并讨论性能监测和克制的按键反馈 |
-
-**当时要解决的问题**　在屏幕显示之外，开始接 HC-SR04 和 IMU。你确认模块是 MPU6050，要求把读数显示在屏幕上，并逐步提出 IMU 零偏、滤波、模块职责和代码结构需要更完整。
-
-**讨论与实现**　HC-SR04 和 MPU6050 分别加入 BSP 驱动。IMU 读数与门的相对角度分开处理，增加关门静置归零、陀螺仪零偏估计和按采样时间积分。固件整理为 App、BSP、UI、Comm 等模块，并预留后续模块入口。蜂鸣器接口也按短鸣、间隔和静音控制的需求整理。
-
-你希望串口助手能读文本，同时图形化上位机能稳定解析数据。讨论后保留两个 Keil 编译目标，共用传感器和业务逻辑，通过条件编译选择文本 `HG1` 或二进制 v1 遥测。随后补齐后端交接格式，明确字段、单位、枚举和异常状态。前端由 Gemini 参与实现，Codex 负责 MCU 与后端对接部分。
-
-**留下的产物**
-
-- HC-SR04、MPU6050、蜂鸣器和串口模块，以及安防状态处理代码。
-- `HomeGuard_LVGL` 文本目标和 `HomeGuard_LVGL_Binary` 二进制目标。
-- [MCU 帧协议](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md)与[上位机后端交接](https://github.com/MinMie998/HomeGuard/blob/main/docs/BACKEND_HANDOFF.md)。
-- 可从 [HC-SR04 驱动](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/BSP/hc_sr04.c)、[MPU6050 驱动](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/BSP/mpu6050.c)、[门角处理](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/App/imu_motion.c)和[状态机](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/App/security.c)跟进传感器数据如何进入安防逻辑。
-- [采样和告警说明](./firmware.md)、[串口协议实验室](./protocol.md)和[后端说明](./backend.md)。
-
-**验证到了哪一步**　当时完成了屏幕显示传感器数据、串口输出、协议解析与模拟数据联调。具体每个外接模块在什么接线和固件版本下完成实板验收，应以[当前项目审查记录](https://github.com/MinMie998/HomeGuard/blob/main/docs/review.md)和对应模块说明为准。
-
-## 03　先在电脑上试界面，再决定板端怎么呈现
-
-**时间**　对话记录为 12 月 7 日 18:54–19:34、12 月 8 日 10:20–11:51 及 16:13–22:07
-
-| 时间 | 你提出的事 | 随后形成的结果 |
-|---|---|---|
-| 12/7 18:54–19:34 | 确认 LVGL、系统模块分工和 Wi-Fi/RTOS 方向 | 选择 ESP32-S3 作 Wi-Fi 网关，RTOS 作为实验方向继续评估 |
-| 12/8 10:20–11:51 | 先看设计稿，调整门、雷达、RFID、测试页和动画 | 反复收敛布局，保留主界面与测试/校准页面的边界 |
-| 12/8 16:13–17:16 | 规划 ESP32 配网，并讨论 STM32 OTA | 实现网页配网与网络扫描方向，之后将 OTA 原型归档 |
-| 12/8 18:00–18:24 | 希望手机连接后自动出现配网页，密码输入简单 | 调整热点配网入口和网络选择交互 |
-| 12/8 18:55–22:07 | 规划 NFC 手机门卡、App 更新、设备发现与闪退排查 | Antigravity 参与 Android App，Codex 协助接口、设备发现及问题排查 |
-
-**当时要解决的问题**　板载屏只有 240×320 像素，电阻触摸也不适合频繁做复杂交互。你先让 Gemini 用 HTML 探索界面，又要求用 Windows SDL2 模拟器按实际像素尺寸检查，避免放大后文字发糊。之后你要求先看效果稿、参考社区设计，并明确主界面与测试校准页面要分开考虑。
-
-**讨论与实现**　先做门、距离雷达、RFID、Wi-Fi、蜂鸣器的视觉概念和动效，再把主界面、测试页、校准页和设置页拆开。板端 LVGL 界面用 Windows 模拟器复用代码验证；暖色玄关动画则保留为独立视觉原型。性能占用、局部刷新、动画流畅度和顶部性能监控入口也纳入了设计讨论。
-
-同一阶段还梳理了 STM32、ESP32、电脑端和手机端的职责。FreeRTOS、Zephyr、LVGL 动效以及 OTA 都先经过讨论。OTA 后来按你的决定归档，RTOS 则保留为独立实验入口，实机验收优先使用裸机工程。
-
-**留下的产物**
-
-- [板端 LVGL 页面和 Windows 模拟器](./display.md)。
-- 板端页面入口在 [screen_lvgl.c](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/UI/Lvgl/screen_lvgl.c)，模拟器使用同一套 UI 代码。
-- [暖色门动画与独立 SDL2 原型](./prototype.md)。
-- [ESP32 网关与配网页](./wireless.md)。
-- Android App 由 Antigravity 参与完成，Codex 随后协助设备发现和接口联调。Kotlin 页面入口、NFC HCE、设备发现和版本更新说明见 [Android 页面](./android.md)及[App 源码目录](https://github.com/MinMie998/HomeGuard/tree/main/app/mobile/src/main)。
-- ESP32 侧 UART 遥测接收入口见 [main.c](https://github.com/MinMie998/HomeGuard/blob/main/esp32/main/main.c)，配网页和状态 JSON 见 [ESP32 页面](./wireless.md)。
-- OTA 原型保留在仓库归档目录，当前主线不依赖 OTA。
-
-**验证到了哪一步**　界面通过 Windows 模拟器和网页沙盒进行过交互验证。视觉原型中的模拟数据和动效不代表传感器或手机链路已通过实板验证。App、ESP32 与 STM32 的端到端状态以对应交接文档中的实测记录为准。
-
-## 04　把项目变成可交接、可诊断、可复现的工程
-
-**时间**　对话记录为 12 月 11 日 21:41–22:02、12 月 12 日 11:40–20:44、12 月 13 日 01:10
-
-| 时间 | 你提出的事 | 随后形成的结果 |
-|---|---|---|
-| 12/11 21:41–22:02 | 整理交接文档，规划 RTT 诊断日志 | 补充构建、验证边界和调试信息采集方案 |
-| 12/12 11:40–12:07 | 重点审查 STM32/ESP32，决定 RTOS 和 I²C 方案 | 形成整改取舍，保留 RTOS 实验并继续修正固件架构 |
-| 12/12 17:21–20:44 | 做终端上位机，希望更清晰、彩色、少冗余 | 实现可切换主题的 TUI、快捷键、录制/回放与 Windows EXE，按反馈删减功能 |
-| 12/13 01:10 | 继续 STM32 深度优化 | 后续改动继续进入固件审查和实机验证阶段 |
-
-**当时要解决的问题**　你希望新接手的人能照文档构建和验证，也提出需要采集卡顿、总线等待和采样延迟。随后重点审查 STM32 与 ESP32，讨论 I²C、FreeRTOS 的必要性，以及哪些功能应该精简。
-
-**讨论与实现**　交接文档开始区分编译、自动测试、模拟器和真机结果。诊断方案使用 ST-LINK 的 RTT 输出日志并保存为本地记录，配套终端提供实时查看、标记、录制和回放。终端的界面按你的反馈经过多次收敛，最终保留彩色主题和常用诊断入口，移除你认为用途不大的附加功能，并生成单文件 Windows EXE。
-
-**留下的产物**
-
-- [项目构建与接手入口](./start.md)及各模块 README。
-- [RTT 诊断工具说明](https://github.com/MinMie998/HomeGuard/blob/main/tools/rtt/README.md)。
-- [彩色终端 TUI 的源码、快捷键和构建步骤](./terminal.md)。
-- 终端入口和页面绘制代码分别见 [main.ts](https://github.com/MinMie998/HomeGuard/blob/main/desktop/backend/src/cli/main.ts)与[view.ts](https://github.com/MinMie998/HomeGuard/blob/main/desktop/backend/src/cli/view.ts)。
-- [STM32 与 ESP32 的审查和待验收项](./debug.md)。
-
-**验证到了哪一步**　终端支持模拟数据、录制与回放，能够在无板环境检查界面和分析流程。RTT 实机采集、FreeRTOS 长时间稳定性与 I²C 总线表现必须由对应调试固件和硬件条件验证，模拟结果不能代替这些验收。
-
-## 05　回到裸机逐项上板，把操作和现象对起来
-
-**时间**　对话记录为 12 月 15 日 08:09–09:28、16:50–16:53
-
-| 时间 | 你提出的事 | 随后形成的结果 |
-|---|---|---|
-| 08:09–08:57 | 准备上板，先不用 RTOS；触屏失灵时要求单独排查 | 回到裸机目标，隔离模块后恢复触屏并继续逐项测试 |
-| 09:02–09:15 | 按任务流程测试蜂鸣器，移除 RC522，用屏幕触发合法开门 | 配置低电平蜂鸣器和间歇短鸣，增加静音及屏幕授权操作 |
-| 09:15–09:28 | 处理首页角度 `Unknown`，并要求有简单串口上位机 | 修正 IMU 失败重试/离线判定，补充 C# 监视器和 ESP32 遥测说明 |
-| 16:50–16:53 | 整理当前固件和工具产物供检查 | 形成含当前 HEX、调试文件、回退版本、截图和校验清单的本地验收包 |
-
-**当时要解决的问题**　你准备烧录测试，并明确先不启用 RTOS。触屏无反应时，先关闭其他模块做隔离测试，待触控恢复后再逐项接回。后续又检查 LVGL 上电首页、蜂鸣器触发条件、门角 `Unknown` 和上位机数据。
-
-**讨论与实现**　实机流程回到裸机目标。蜂鸣器按低电平有效配置，非法转门角超过阈值时短响并间隔停顿，屏幕提供静音操作。RC522 从当前版本移除，合法开门改为屏幕按钮触发。对首页角度偶发 `Unknown`，修复方向是保留短时读错前的角度、重试 I²C，并在连续失败达到条件后才进入离线和要求重新归零。
-
-你报告测试通过后，增加了简易 C# 串口监视器，并补充 ESP32 接收的 STM32 数据说明。最后整理了 HEX、上位机、调试文件、回退固件、截图和校验清单，形成便于检查的本地产物包。
-
-**留下的产物**
-
-- 裸机 LVGL 工程、当前 Keil 工程配置和遥测实现见 [STM32 工程说明](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/README.md)。
-- [传感器调度](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/App/app_sensors.c)和[文本遥测发送](https://github.com/MinMie998/HomeGuard/blob/main/stm32/Projects/HomeGuard_F429/Comm/telemetry.c)可直接从源码核对。
-- [C# 串口监视器源码与构建方法](./monitor.md)。
-- [电脑端上位机总索引](./desktop.md)和[ESP32 网关接口](./wireless.md)。
-- 本地验收包包含当前 HEX、调试文件、回退版本、截图和 SHA256 清单。固件与本地包不属于公开网站源码。
-
-**验证到了哪一步**　对话记录了触屏恢复、蜂鸣器和合法开门测试通过，以及门角异常重试修复后的编译、烧录和短时实板观察。长时间稳定性和 ESP32 到 Android App 的完整联动仍标记为需要继续验收，当前可复现步骤见[构建与下载说明](./downloads.md)和[性能诊断记录](./debug.md)。
-
-## 讨论过但没有作为当前演示功能启用
-
-- HC-SR501 PIR 因调试成本较高，后续决定不接入当前演示。
-- RC522 从当前固件版本移除，合法开门用屏幕按钮触发，便于验证门状态逻辑。
-- ESP32-S3 采用 UART 连接 STM32。蓝牙作为备选讨论过，没有替代 Wi-Fi 网关方案。
-- STM32 OTA 做过可行性讨论和原型安排，后来按你的决定归档。
-- FreeRTOS 保留独立实验工程。12 月 15 日实板验证明确先用裸机目标。
-
-这些取舍帮助读者区分“聊过的方案”和“当前工程确实启用的功能”。
-
-## 怎样阅读这份记录
-
-- 想看每阶段为何这样设计，读本页的时间线。
-- 想按具体操作复现，打开各阶段链接的组件说明和 README。
-- 想核对原始提问、回复时间或截图，查看[原始对话档案](https://minmie998.github.io/HomeGuard/history.html)。
-- 想确认当前构建方式和验收边界，先看[项目总览](./start.md)、[构建与下载](./downloads.md)和[性能诊断](./debug.md)。
-
-这份手记会按“讨论结论、代码产物、验证证据、未完成事项”更新。只有在对话或仓库中能找到依据的内容才标记为完成。对话里讨论过但没有实际落到代码或测试的方案，会保留为讨论，不写成已实现功能。
+| **HC-SR501 人体红外** | 不接入当前演示 | 现场误触发与调试成本较高 |
+| **RC522 实体刷卡模块** | 当前版本移除 | 改由屏幕按钮触发合法开门，先跑通门状态闭环 |
+| **STM32 无线 OTA** | 归档至 `experiments/` | 当前主线优先保证稳定可复现，不依赖 OTA |
+| **FreeRTOS 多任务** | 保留独立实验工程 | 实机验收优先使用更易排查的裸机目标 |
+| **ESP32 蓝牙通信** | 未替代 Wi-Fi | 统一采用 UART + Wi-Fi HTTP 网关，方便手机与电脑共用 |
