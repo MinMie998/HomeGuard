@@ -1,5 +1,7 @@
 # HomeGuard 上位机通讯对接
 
+[源码总索引](../README.md) · [从半帧到 SSE](../../website/pages/backend.md) · [终端源码说明](src/cli/README.md) · [跨端测试](test/walkthrough.test.mjs)
+
 从仓库根目录运行 `.\desktop\frontend\start_ui.bat` 打开 `http://localhost:5173`。这套静态页面可选本地沙盒、Web Serial 或本机 Node.js 后端 SSE。实体板通常烧录 `HomeGuard_LVGL_Binary`。串口助手、浏览器和后端应轮流打开同一 COM 口。
 
 [单片机串口协议](../../stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md) · [完整接口交接](../../docs/BACKEND_HANDOFF.md) · [API 与类型定义](src/telemetry.ts)

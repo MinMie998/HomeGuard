@@ -1,10 +1,10 @@
 # HomeGuard 上位机后端交接文档
 
-对接对象为当前 Vue 3 + TypeScript + Vite 上位机。现有版本提供 **只读遥测**，覆盖 HC-SR04、MPU6050、触摸校准和设备事件。前端可以从本机后端接收 JSON，也可以在浏览器通过 Web Serial 直连。板载 LCD 已显示近距离和 IMU 破门告警。PIR、RFID 和安防状态的上位机遥测字段处于预留阶段。
+仓库内上位机位于 `desktop/frontend/`，由 HTML、CSS 和 JavaScript 组成。Node.js 后端提供 **只读遥测**，覆盖 HC-SR04、MPU6050、触摸校准和设备事件。页面支持本地沙盒、后端 SSE 和 Web Serial。板载 LCD 显示近距离和 IMU 破门告警，RTOS Release 扩展帧提供门禁和蜂鸣器状态。
 
 ## 1. 运行与接入方式
 
-后端位于 仓库的 `desktop/backend/`，需要 Node.js 20 或更新版本。在该目录执行：
+Windows 从仓库根目录运行 `.\desktop\frontend\start_ui.bat`，打开 `http://localhost:5173`。只看演示时选 **本地沙盒**。使用后端 SSE 时，在 `desktop/backend/` 用 Node.js 20 或更新版运行下方命令，再在前端数据源抽屉选 **后端 SSE** 并连接。
 
 ```powershell
 npm.cmd ci
@@ -21,7 +21,7 @@ npm.cmd start -- --demo --origin http://localhost:5173
 
 后端固定绑定 `127.0.0.1`，端口可用 `--http-port <端口>` 修改。HTTP 接口无应用层鉴权。同源可直接请求，跨源用可重复的 `--origin` 指定完整来源，例如 `http://localhost:5173` 和 `http://127.0.0.1:5173` 分别配置。来源未放行时返回 `403` 和 `{"error":"origin_not_allowed"}`。已知路径支持 `GET` 和 `OPTIONS`，预检成功为 `204`。
 
-直连时，从 `desktop/backend/src/` 复制 `protocol.ts`、`telemetry.ts`、`web-serial.ts`、`index.ts` 到前端。用 `connection.store.subscribe(callback)` 接收与 HTTP 同形的 `TelemetrySnapshot`，切换模式或组件销毁时取消订阅并调用 `connection.disconnect()`。前端可以把快照赋给 Vue 的 `shallowRef<TelemetrySnapshot | null>`。 [浏览器直连接入代码](../desktop/backend/README.md)
+直连使用页面已有的 **浏览器直连**（Web Serial） 模式，传输代码在 `desktop/frontend/js/transport.js`。独立 TypeScript 应用可使用后端目录中的 Web Serial 适配器。 [现有页面传输代码](../desktop/frontend/js/transport.js) · [TypeScript 适配器](../desktop/backend/src/web-serial.ts)
 
 ## 2. 串口与设备管理接口
 
@@ -70,9 +70,16 @@ type TelemetrySnapshot = {
     ready: boolean | null;
     lcdReady: boolean | null;
     touchReady: boolean | null;
-    imuStatus: "unknown" | "calibrating" | "ready" | "unavailable";
+    imuStatus: "unknown" | "calibrating" | "ready" | "unavailable" | "needs_reference";
   };
   lastFrame: Stamp | null;
+  security: (Stamp & {
+    doorState: "unknown" | "closed" | "authorized" | "forced";
+    nearAlarm: boolean; doorAlarm: boolean; buzzerActive: boolean;
+    needsReference: boolean; rfidOnline: boolean; authorizationSeconds: number;
+  }) | null;
+  lastCard: (Stamp & { source: "physical" | "hce"; allowed: boolean;
+    result: "denied" | "unknown" | "granted" | "no_reference" | "not_closed" | "alarm" }) | null;
   range: (Stamp & {
     status: "valid" | "no_echo" | "out_of_range";
     distanceMm: number | null; // u16 毫米，厘米显示时除以 10
@@ -109,6 +116,8 @@ type TelemetrySnapshot = {
 | `0x02` 测距 | `range` | 每次完成测距，约 120 ms 一次，约 8.3 Hz，含无效测量 |
 | `0x03` IMU | `imu`、`device.imuStatus` | 读到有效样本时约 200 ms 一次，约 5 Hz，刚完成校准时可提前上报 |
 | `0x04` IMU 零偏 | `imuBias` | 每轮零偏校准首次完成时 |
+| `0x06` 安防 | `security` | 变化时及每秒一次，授权倒计时 0–4 秒 |
+| `0x07` 刷卡 | `lastCard` | 每次读卡完成，保留最近一次 |
 | `0x05` 触摸校准 | `touchCalibration` | 触摸初始化成功时发送默认值，完成实测校准后再发送 |
 | 其他合法 v1 类型 | `diagnostics.unknownFrames` | 当前固件只发送上述五种。未知消息通过 CRC 后计数，负载不进入快照 |
 
@@ -178,7 +187,7 @@ type TelemetrySnapshot = {
 
 ### 浏览器直连的二进制帧
 
-实体板选 Keil 的 `HomeGuard_F429_Binary`。USART1 为 **115200 8N1**，`PA9 TX` 接 **3.3 V USB 转串口模块的 RX**，两端共地。文本目标 `HomeGuard_F429` 用于串口助手。浏览器适配器已实现拆帧和解码，接入时可直接使用。
+有对应实验固件时可选 `HomeGuard_RTOS_Release`，裸机对照选 `HomeGuard_LVGL_Binary`。USART1 为 **115200 8N1**，`PA9 TX` 接 **3.3 V USB 转串口模块的 RX**，两端共地。文本目标 `HomeGuard_LVGL` 用于串口助手。普通 LCD 的 `HomeGuard_F429_Binary` 也兼容 v1 帧。 [Keil 目标与固件路径](../stm32/Projects/HomeGuard_F429/README.md#lvgl-固件)
 
 | 帧内偏移（十进制） | 类型 | 字段或值 |
 | --- | --- | --- |
@@ -199,6 +208,8 @@ type TelemetrySnapshot = {
 | `02` / 3 | `11 status:u8`，0 有效、1 无回波、2 超量程。 `12 distanceMm:u16`（mm），无效时为 0 |
 | `03` / 26 | `11 flags:u8`，bit 0 已校准、bit 1 静止，可出现 `0/1/3`。 `12 calibrationPercent:u8`（0–100%）。 `13 ax`、`15 ay`、`17 az`、`19 gx`、`21 gy`、`23 gz` 均为 i16 原始计数。 `25 roll`、`29 pitch`、`33 turn` 均为 i32，单位 0.1°，转成度需除以 10，未校准填 0 |
 | `04` / 12 | `11 x`、`15 y`、`19 z` 均为 i32 毫度每秒，除以 1000 得 °/s |
+| `06` / 3 | `11 door:u8` 0 未知、1 关、2 授权开、3 未授权开。`12 flags:u8` bit 0–4 依次为近距告警、门告警、蜂鸣器输出、待归零、读卡器在线。`13 seconds:u8` 剩余 0–4 秒 |
+| `07` / 2 | `11 source:u8` 1 实体、2 手机。`12 result:u8` 0 denied 卡片不在名单、1 unknown 旧固件仅确认命中名单、2 granted 本次已授权、3 no_reference 门状态未知、4 not_closed 门未关、5 alarm 告警未解除 |
 | `05` / 5 | `11 source:u8`，0 默认、1 实测。 `12 leftX:u16`、`14 rightX:u16` 为触摸参考读数 |
 
 校验为 CRC-16/CCITT-FALSE。覆盖偏移 2 至负载末尾，排除帧头及 CRC。多项式 `0x1021`、初值 `0xFFFF`、输入输出均不反射、输出异或 `0x0000`。`123456789` 的校验值为 `0x29B1`。帧头字节可能出现在帧内，按长度与 CRC 验证候选帧。以下是固件生成的序号 5、时间 120 ms、距离 286 mm 示例。
@@ -218,7 +229,7 @@ A5 5A 01 02 03 05 00 78 00 00 00 00 1E 01 AD C6
 | IMU 归零 | 实际关门后，点 STM32 的 Sensors 页 **Confirm Closed & Zero**（普通 LCD 版为 **Closed? Zero**） | 本地触屏操作。有效时上报 `imu_zero_requested`，随后上报校准进度和零偏。前端按钮暂无控制请求 |
 | 复位消警 | 关门后通过 STM32 安防页 **Clear** 清除破门告警 | 本地触屏操作，无串口控制请求或 ACK |
 | 调整距离阈值／开门角度阈值 | 前端可保留本地设置 | 无设备读写或持久化接口。仅本地预览时，界面应明确提示 |
-| 切换模拟模式 | 停止当前后端，以 `--demo` 或 `--port <COM>` 重启 | 无运行时控制请求。通过 `connection.source` 确认 `demo` 或 `serial` |
+| 切换模拟模式 | 页面选 **本地沙盒**，或重启后端并改用 `--demo` 或 `--port <COM>` | 本地沙盒在浏览器生成。后端通过 `connection.source` 标识 `demo` 或 `serial` |
 | 串口连接／断开 | Node 命令行或浏览器直连 | 见第二节。浏览器路径的打开和关闭返回 Promise |
 
 对 `POST /api/state` 的请求返回 `405 {"error":"method_not_allowed"}`。请求不存在的路径，例如 `POST /api/imu/zero`，返回 `404 {"error":"not_found"}`。HTTP 失败体为 `{ error: string }`，其中已定义的值为 `method_not_allowed`、`not_found`、`origin_not_allowed`。
@@ -229,18 +240,18 @@ A5 5A 01 02 03 05 00 78 00 00 00 00 1E 01 AD C6
 | --- | --- | --- |
 | 超声波测量有效性、距离 | MCU 按回波时序判定，后端解码 | 直接使用 `range.status` 和 `range.distanceMm`。界面可显示距离刻度，超声波当前上报单个传感器方向的距离 |
 | 姿态、零偏、静止与校准进度 | MCU 计算，后端解码及整理掉线状态 | 直接使用 `imu`、`imuBias` 和 `device.imuStatus` |
-| 异物过滤与人员入侵判定 | 待后续业务逻辑。MCU 已按有效距离 ≤30 cm 控制红灯，PIR 处于接口预留 | 暂无 PIR 电平、人员入侵或告警字段。前端距离阈值可作本地预览 |
-| RFID 合法／非法刷卡、刷卡后 3–5 s 屏蔽和倒计时 | 待后续读卡协议与安防状态机 | 暂无 UID、鉴权结果或倒计时字段及枚举 |
-| 门开／关、合法／非法开门 | MCU 根据 IMU 相对转角和本地 **Test Auth** 演示授权判定。实际刷卡授权待接入 | 当前串口只发 IMU 角度，门状态和授权状态暂无遥测枚举 |
-| 红灯、绿灯、蜂鸣器状态 | MCU 在有效测距 ≤30 cm 或破门告警锁存时点亮红灯。破门告警同时驱动蜂鸣器，绿灯提示初始化完成 | 暂无 LED 或蜂鸣器实时字段。设备就绪可显示 `device.ready` |
+| 近距告警 | MCU 根据有效距离 ≤300 mm 判定 | `security.nearAlarm`。未使用 PIR，不推断人员身份 |
+| RFID 与授权 | MCU 匹配名单，关门且无门告警时授予 4 秒单次开门权限 | `lastCard.allowed` 表示名单结果，`lastCard.result === "granted"` 才表示本次授权成功，`security.authorizationSeconds` 为权限剩余时间 |
+| 门与告警 | MCU 在 15° 开门、8° 关门，按绝对值判定 | `security.doorState` 和 `doorAlarm` 分开显示。`needs_reference` 提示关门后手动归零 |
+| 指示灯与蜂鸣器 | MCU 控制 | 红灯按两种告警的逻辑或推导，绿灯无独立遥测，`buzzerActive` 为采样时输出。间歇响铃模式由 `doorAlarm` 表示 |
 
-上表中处于预留的控件可以显示「待接入」。前端本地推演仅适用于明确标记的演示或预览状态。当前串口协议和后端快照尚未发布这些安防状态。
+旧固件无扩展时两个字段均为 `null`。新帧持续到达且安防状态超过 1500 ms 未更新时清空 `security`。浏览器额外检查接收时间。串口没有数据时，Node 快照可能保留末次数据，客户端应核对 `receivedAt`。刷卡和蜂鸣器为快照，慢客户端可能错过中间事件。
 
 ## 6. 异常与断线行为
 
 | 情况 | 快照与恢复行为 |
 | --- | --- |
-| 串口拔出、无法打开或被占用 | Node 更新 `connection.connected=false` 和 `connection.error`，SSE 继续运行并推送状态。最后读数暂时保留，可标为离线。约每秒重试原端口。重连成功后清空旧测量值，等待新帧。浏览器直连结束读取并释放端口，需由用户重新选择 |
+| 串口拔出、无法打开或被占用 | Node 更新 `connection.connected=false` 和 `connection.error`，立即清空实时读数和就绪状态，保留历史事件与累计诊断。SSE 继续推送，Node 约每秒重试原端口。浏览器直连释放端口，重新连接时由用户选口 |
 | MPU6050 掉线或探测失败 | `device.imuStatus="unavailable"`，`imu=null`、`imuBias=null`。事件为 `imu_read_failed` 或 `imu_unavailable`。持续不可用的重复探测事件合并。恢复后上报 `imu_found` 和原始采样。等待本地确认归零期间，上位机沿用 `calibrating`，`calibrationPercent=0`，`anglesDeg=null` |
 | 超声波无回波或超量程 | 分别推送 `range.status="no_echo"` 或 `"out_of_range"`，`range.distanceMm=null`。这是测量状态，串口继续接收 |
 | CRC、帧格式或负载校验失败 | 拒收坏帧，更新 `diagnostics.badFrames` 与相应的 `discardedBytes`，继续寻找帧头。保留上一次有效数据和时间。坏帧通过诊断计数呈现，无单独设备事件 |
@@ -248,4 +259,4 @@ A5 5A 01 02 03 05 00 78 00 00 00 00 1E 01 AD C6
 | MCU 重启 | 收到 `boot` 后清空上次测距、IMU 和触摸校准快照。序号重新从 0 开始，累计诊断计数保留 |
 | 无硬件测试或回放 | `--demo` 生成距离、无回波、IMU 校准进度和姿态，通过同一二进制解码链路发布，`connection.source="demo"`。当前无录制文件回放或导入接口 |
 
-交接验证已覆盖文本与二进制固件编译、固件生成字节与 TypeScript 解码、模拟串口重连、HTTP/SSE 和 Web Serial 适配器。对接时先用 `--demo` 验证界面，再烧录 [二进制 HEX](MDK-ARM/Objects/Binary/HomeGuard_F429_Binary.hex) 接实体板。实板串口联调待验证。
+交接验证覆盖文本与二进制固件编译、固件帧与 TypeScript 解码、模拟串口重连、HTTP/SSE 和 Web Serial 适配器。对接时先用 `--demo` 验证界面，再用 `HomeGuard_LVGL_Binary` 连接实体板。实板串口联调待验证。 [跨端复验与源码索引](../desktop/README.md)

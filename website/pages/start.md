@@ -1,6 +1,6 @@
 # 先跑起来，再拆开看
 
-> **版本提示**　网站汇总了多个开发阶段。[开发分支](https://github.com/MinMie998/HomeGuard/tree/feature/rtos-integration) 提供彩色终端与 RTOS 实验源码。简易 C# 监视器和文中最新裸机改动尚未随本次网站发布，主分支固件与实机记录可能不同。在线沙盒可独立体验。
+> **版本提示**　[三款上位机及 Node 后端源码](https://github.com/MinMie998/HomeGuard/tree/main/desktop) 已统一放在 main。最新裸机固件未随电脑端发布。接实机前先确认 HG1 或 v1 帧，只有普通日志时可先用 [C# 样例](./monitor.md) 或 [跨端自测](./desktop.md)。
 
 HomeGuard 从一份 STM32 课程任务书开始。先让超声波在 30 cm 处点亮一盏灯，再把一扇模型门的转角送到 LCD、电脑和手机。这里以 **HomeGuard_LVGL 裸机演示** 为主线。当前实现适合教学桌面模型，触屏授权不提供身份验证。
 

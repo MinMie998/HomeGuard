@@ -41,6 +41,8 @@
 
 ## 03　我把前端交给 Gemini，怎么让它和 Codex 对上？
 
+[GitHub 电脑端入口](https://github.com/MinMie998/HomeGuard/tree/main/desktop) · [同一组数据怎样穿过三款工具](./desktop.md) · [SSE 推送和断线处理](./backend.md)
+
 > **我**　那你完成后端部分和单片机的部分？前端部分我交给Gemini了，后面再对接
 >
 > **我**　你给个交接文档

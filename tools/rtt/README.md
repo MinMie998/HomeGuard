@@ -1,6 +1,6 @@
 # HomeGuard RTT 诊断
 
-1. 烧录 [HomeGuard_RTOS_Debug](../../stm32/Projects/HomeGuard_F429/Experimental/FreeRTOS/README.md)。退出 Keil 调试会话，让板子正常运行，保持 ST-LINK 连接。
+1. 烧录 [HomeGuard_RTOS_Debug 实验目标](https://github.com/MinMie998/HomeGuard/tree/feature/rtos-integration/stm32/Projects/HomeGuard_F429/Experimental/FreeRTOS)。退出 Keil 调试会话，让板子正常运行，保持 ST-LINK 连接。
 2. Windows 安装 PowerShell 7、Python 3.10+ 和带 ST-LINK、RTT 支持的 OpenOCD。将 openocd.exe 加到 PATH，脚本也会查找本机 D 盘 Espressif 工具目录。双击 `start.cmd`。脚本仅在本机启动 9090 端口，不烧录或复位目标。已自行启动 RTT 服务时直接运行 `python capture.py`。
 3. 看到“正在接收”后先录制 5 秒。在采集窗口有焦点时按 F8 标记，继续操作至少 5 秒后按 Q 结束。程序只关闭自己启动的 OpenOCD。日志在 `sessions/日期时间/`，不提交 Git。
 4. `events.jsonl` 保存原始记录，`events.md` 汇总全程和标记窗口，`mark-001.csv` 等文件按电脑接收时间截取。串流积压会影响 F8 对齐。用 `python capture.py --replay sessions/目录名/events.jsonl` 重建报告。

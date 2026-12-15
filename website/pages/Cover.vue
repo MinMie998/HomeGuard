@@ -18,7 +18,7 @@ const paths=[
    <h2>从一块开发板到多端安防系统</h2>
    <p>门转了多少度？跟着一次开门，看看传感器数据如何变成板上的告警、电脑上的波形和手机上的状态。</p>
    <div class="buttons"><a :href="withBase('/start.html')">开始搭建　→</a><a :href="withBase('/demo/index.html')" target="_blank" rel="noopener">体验上位机 ↗</a></div>
-   <small><a :href="withBase('/history.html')" target="_blank" rel="noopener" style="color:#ffb47f">查看开发对话回放 ↗</a></small>
+   <small><a :href="withBase('/history.html')" target="_blank" rel="noopener" style="color:#ffb47f">开发对话回放 ↗</a>　<a :href="withBase('/desktop.html')" style="color:#ffb47f">上位机源码与讲解 →</a></small>
    <small>在线沙盒使用模拟数据，无需连接硬件。</small>
   </div>
   <figure>

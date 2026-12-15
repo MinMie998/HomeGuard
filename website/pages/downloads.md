@@ -1,6 +1,6 @@
 # 获取源码和构建产物
 
-> **版本提示**　网站汇总了多个开发阶段。[开发分支](https://github.com/MinMie998/HomeGuard/tree/feature/rtos-integration) 提供彩色终端与 RTOS 实验源码。简易 C# 监视器和文中最新裸机改动尚未随本次网站发布，主分支固件与实机记录可能不同。在线沙盒可独立体验。
+> **版本提示**　[三款上位机及 Node 后端源码](https://github.com/MinMie998/HomeGuard/tree/main/desktop) 已统一放在 main。最新裸机固件未随电脑端发布。接实机前先确认 HG1 或 v1 帧，只有普通日志时可先用 [C# 样例](./monitor.md) 或 [跨端自测](./desktop.md)。
 
 从 [HomeGuard 仓库](https://github.com/MinMie998/HomeGuard) 查看对应版本的源代码。如果 [Releases](https://github.com/MinMie998/HomeGuard/releases) 中没有同版本文件，请从源码构建。此页列的是本机输出路径，不代表这些文件已上传。
 

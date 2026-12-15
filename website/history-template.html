@@ -79,7 +79,7 @@ body{font-size:14px}header strong{font-size:0}header strong:after{content:"HomeG
 </style>
 <header><button id="menu">目录</button><div><strong>HomeGuard · 项目演进与对话历史</strong><small>STM32F429　从第一次建工程到多端联调</small></div><a class="btn" id="book">图文手记 ↗</a><button id="collapse">折叠行动</button><button id="theme">深色</button></header>
 <aside><h3>项目档案</h3>
-<div class="info"><b>12 条起步消息 · 12 组后续记录</b><br>作者原话有节选，个人路径已省略。Codex 卡片为事后复盘，依据对话、代码和实测记录整理。<br><a class="more" href="https://github.com/MinMie998/HomeGuard" target="_blank" rel="noopener">GitHub 仓库 ↗</a></div>
+<div class="info"><b>12 条起步消息 · 12 组后续记录</b><br>作者原话有节选，个人路径已省略。Codex 卡片为事后复盘，依据对话、代码和实测记录整理。<br><a class="more" href="https://github.com/MinMie998/HomeGuard" target="_blank" rel="noopener">GitHub 仓库 ↗</a>　<a class="more" href="https://github.com/MinMie998/HomeGuard/tree/main/desktop" target="_blank" rel="noopener">上位机源码 ↗</a></div>
 <h3>筛选记录</h3><div class="filters"></div>
 <h3><label for="query">检索原话、行动和产物</label></h3><input id="query" type="search" placeholder="试试：方块、Keil、偏左">
 <h3>按阶段跳转或回放</h3><nav></nav></aside>
@@ -132,6 +132,15 @@ $('nav').innerHTML=stages.map((s,i)=>{
 }).join('')
 document.querySelectorAll('.stage').forEach((el,i)=>{el.firstChild.onclick=()=>stage(i,false);el.lastChild.onclick=()=>stage(i,true)})
 function source(p){
+ const jumps={
+  14:[['二进制拆帧','backend/src/protocol.ts#L219-L268'],['HG1 解析','monitor/Monitor.cs#L14-L23']],
+  15:[['浏览器解码','frontend/js/transport.js#L188-L250'],['SSE 后端','backend/src/http.ts#L13-L44'],['绘制循环','frontend/js/app.js#L746-L767']],
+  20:[['按键','backend/src/cli/main.ts#L148-L168'],['间隔统计','backend/src/cli/model.ts#L205-L215'],['回放','backend/src/cli/main.ts#L182-L201']],
+  23:[['拼接半行','monitor/Monitor.cs#L99-L108'],['绘制窗口','monitor/Monitor.cs#L121-L159']],
+  24:[['跨端联测','backend/test/walkthrough.test.mjs']]
+ }
+ if(jumps[p.n])return jumps[p.n].map(([label,path])=>'　<a class="more" target="_blank" rel="noopener" href="https://github.com/MinMie998/HomeGuard/blob/5b11989809af6e2cebaa71ef9efc56d02edf29e6/desktop/'+path+'">'+label+' ↗</a>').join('')
+
  const files={3:'MDK-ARM/HomeGuard_F429.uvprojx',5:'BSP/touch.c',7:'UI/screen.c',9:'UI/screen.c',10:'UI/screen.c',11:'Comm/telemetry.c'}
  const file=files[p.n]
  return file?'　<a class="more" target="_blank" rel="noopener" href="https://github.com/MinMie998/HomeGuard/blob/4ac0415/stm32/Projects/HomeGuard_F429/'+file+'">查看源码 ↗</a>':''

@@ -1,5 +1,7 @@
 # HomeGuard 串口监视器
 
+[源码总索引](../README.md) · [从零编译和无硬件回放](../../website/pages/monitor.md) · [源码](Monitor.cs) · [构建](build.ps1) · [样例](sample.txt)
+
 双击 本地编译生成的 `desktop/dist/HomeGuardMonitor.exe`，选择开发板 COM 口并连接。当前实测端口为 COM8，换电脑后端口号可能不同。串口助手和监视器不能同时占用同一串口。无数据超过 1.5 秒会清空读数。
 
 确认板端确实输出 HG1 行。公开主分支的早期文本固件可能只有普通日志。使用 STM32 的 HomeGuard_LVGL 裸机文本目标，115200 8N1。保留原有串口日志。独立 USB 转串口模块用 3.3 V 逻辑电平，RX 接 PA9，GND 共地。二进制目标可继续使用原来的终端或网页上位机。
