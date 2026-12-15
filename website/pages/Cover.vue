@@ -6,7 +6,7 @@ const play=ref(true)
 const paths=[
  ['01','第一次上板','导入官方 BSP，接好串口，从第一行 HG1 数据开始。','hardware'],
  ['02','跟踪一帧数据','拖动距离滑块，观察毫米值、小端字节和 CRC 怎样变化。','protocol'],
- ['03','复盘开发过程','从触摸偏移到门角丢失，看看我们如何缩小排查范围。','journal']
+ ['03','重走起步的 12 条消息','从旧工程到触摸校准，亲手点一点当时的九宫格。','journal']
 ]
 </script>
 <template>
@@ -18,6 +18,7 @@ const paths=[
    <h2>从一块开发板到多端安防系统</h2>
    <p>门转了多少度？跟着一次开门，看看传感器数据如何变成板上的告警、电脑上的波形和手机上的状态。</p>
    <div class="buttons"><a :href="withBase('/start.html')">开始搭建　→</a><a :href="withBase('/demo/index.html')" target="_blank" rel="noopener">体验上位机 ↗</a></div>
+   <small><a :href="withBase('/history.html')" target="_blank" rel="noopener" style="color:#ffb47f">查看开发对话回放 ↗</a></small>
    <small>在线沙盒使用模拟数据，无需连接硬件。</small>
   </div>
   <figure>

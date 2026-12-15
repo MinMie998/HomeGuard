@@ -1,9 +1,10 @@
 import { defineConfig } from 'vitepress'
-import { mkdirSync, copyFileSync, readdirSync } from 'node:fs'
+import {historyPage} from '../history.mjs'
+import { mkdirSync, copyFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const chapters = [
-  ['快速开始','start'],['从任务书到实机','journal'],['Keil 工程与接线','hardware'],
+  ['快速开始','start'],['手记 01 · 建工程与触摸校准','journal'],['手记 02 · 多端联调','integration'],['Keil 工程与接线','hardware'],
   ['测距、门角与告警','firmware'],['LVGL 与模拟器','display'],
   ['暖色玄关原型','prototype'],['串口协议实验室','protocol'],['三款电脑上位机','desktop'],['C# 串口监视器','monitor'],['Web 上位机','web'],['彩色终端','terminal'],['Node 后端','backend'],['ESP32 网关','wireless'],['Android App','android'],
   ['性能诊断与拓展','debug'],['构建与下载','downloads']
@@ -19,6 +20,7 @@ export default defineConfig({
     sidebarMenuLabel:'目录',returnToTopLabel:'回到顶部',darkModeSwitchLabel:'主题'
   },
   async buildEnd({outDir}){
+    writeFileSync(resolve(outDir,'history.html'),historyPage())
     const root=resolve('../desktop/frontend')
     mkdirSync(resolve(outDir,'demo/js'),{recursive:true})
     for(const f of ['index.html','styles.css',...readdirSync(root+'/js').filter(x=>x.endsWith('.js')).map(x=>'js/'+x)])
@@ -29,6 +31,7 @@ export default defineConfig({
     configureServer(server){
       server.middlewares.use((req,res,next)=>{
         const path=req.url.split('?')[0].replace(/^\/HomeGuard\//,'/')
+        if(path==='/history.html'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(historyPage());return}
         if(!/^\/demo\/(index\.html|styles\.css|js\/[\w.-]+\.js)?$/.test(path))return next()
         const file=path.slice(6)||'index.html'
         import('node:fs').then(({readFile})=>readFile(resolve('../desktop/frontend',file),(e,data)=>{

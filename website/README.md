@@ -4,7 +4,7 @@
 
 | 章节 | 语言与入口 |
 | --- | --- |
-| [快速开始](pages/start.md) · [项目历程](pages/journal.md) | 任务、取舍与实际完成度 |
+| [快速开始](pages/start.md) · [从建工程到触摸校准](pages/journal.md) · [多端联调手记](pages/integration.md) | 任务、取舍与实际完成度 |
 | [STM32 工程、接线和下载](pages/hardware.md) · [采样与状态机](pages/firmware.md) | C、启动汇编、Keil |
 | [板载版 LVGL 模拟器](pages/display.md) · [暖色原型](pages/prototype.md) | C、SDL2、CMake、Python |
 | [协议实验室](pages/protocol.md) · [上位机选型](pages/desktop.md) | HG1、二进制 v1、CRC |

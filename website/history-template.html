@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HomeGuard · 项目演进与对话历史</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f1f5fa;--paper:#fff;--soft:#f7f9fc;--ink:#152343;--dim:#536581;--line:#dce4f0;--accent:#4c46d9;--green:#087558;--mint:#edfbf6;--edge:#b2e7d6;--star:#a36100;--head:70px;--foot:66px}
+.dark{color-scheme:dark;--bg:#0c1424;--paper:#151f32;--soft:#1c2941;--ink:#edf2ff;--dim:#adbbd5;--line:#33425c;--accent:#bbb7ff;--green:#69e4bd;--mint:#12342f;--edge:#26554c;--star:#ffd08e}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 "Segoe UI","Microsoft YaHei",sans-serif}
+button,input,a{font:inherit;color:inherit}
+button,a{cursor:pointer;text-decoration:none}
+button,.btn,input{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600}
+button:hover,.btn:hover,summary:hover{color:var(--accent);border-color:var(--accent)}
+.primary,.selected,.selected:hover,.primary:hover{background:#4e47dc;color:white;border-color:#4e47dc}
+header,footer{position:fixed;background:var(--paper);display:flex;align-items:center;gap:9px;z-index:3;left:0;right:0;padding:0 22px}
+header{top:0;height:var(--head);border-bottom:1px solid var(--line)}
+header div{margin-right:auto;line-height:1.5}
+header strong{font-size:18px}
+small,.tag,aside{font-size:13px}
+small{display:block;color:var(--dim)}
+header small:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#12ba86;margin-right:7px}
+aside{position:fixed;top:var(--head);bottom:0;width:298px;background:var(--paper);border-right:1px solid var(--line);padding:16px;overflow:auto;z-index:2}
+h3{font-size:13px;margin:19px 0 7px;color:var(--dim)}
+aside h3:first-child{margin-top:0}
+.info,.stage,details,.answer,.result{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.info b{color:var(--accent)}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.filters button{padding:6px 0}
+input{width:100%;font-weight:400;padding:10px}
+.stage{display:flex;align-items:center;gap:4px;padding:8px 9px;margin-bottom:8px}
+.stage.active{border-color:var(--accent)}
+.stage button:first-child{flex:1;border:0;background:none;padding:0;text-align:left}
+.stage button:last-child{color:var(--accent);padding:3px 9px;background:var(--paper)}
+.stage small{font-size:11px;font-weight:400}
+main{margin:var(--head) 0 var(--foot) 298px;padding:20px 4vw 52px}
+.wrap{max-width:890px;margin:auto}
+summary{font-weight:600;cursor:pointer;font-size:14px}
+#overview{background:var(--paper);padding:13px 18px}
+#overview p{margin-bottom:0}
+h2{font-size:17px;margin:22px 0 14px;display:flex;align-items:center;gap:12px}
+h2:after{content:"";flex:1;height:1px;background:var(--line)}
+h2 span{font:600 12px monospace;color:var(--accent);letter-spacing:1px}
+.playing main{padding-bottom:65vh}article{scroll-margin-top:calc(var(--head) + 14px);margin-bottom:32px}
+.ask{margin:0 0 18px auto;max-width:82%;width:fit-content}
+.ask small{text-align:right}
+.bubble{width:fit-content;max-width:100%;margin:5px 0 5px auto;overflow-wrap:anywhere;background:linear-gradient(120deg,#554bea,#4339c4);color:white;padding:12px 18px;border-radius:16px 4px 16px 16px;box-shadow:0 5px 14px #4338ca20}
+.reply{display:flex;gap:12px}
+.avatar{background:var(--mint);color:var(--green);font-weight:700;border:1px solid var(--edge);border-radius:12px;text-align:center;line-height:34px;width:36px;flex:none;height:36px}
+.body{flex:1;min-width:0}
+.meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;margin-bottom:7px}
+.tag{color:var(--green);font-weight:600}
+.star{color:var(--star);font-size:12px}
+.answer{background:var(--paper);border-radius:4px 17px 17px 17px;padding:16px 19px;box-shadow:0 5px 18px #31427309;overflow-wrap:anywhere}
+.answer p{margin:0 0 12px}
+details{padding:9px 14px}
+ol{padding-left:22px;margin:6px 0 1px;font-size:14px}
+.result{background:var(--mint);border-color:var(--edge);font-size:14px;margin-top:11px}
+.result b{color:var(--green);display:block}
+a.more{font-size:13px;color:var(--accent);display:inline-block;margin-top:10px}
+.pics{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.ask .pics{justify-content:flex-end}.pics img{max-height:156px;max-width:100%;border-radius:8px;cursor:zoom-in;border:1px solid var(--line);object-fit:contain}
+dialog{border:0;padding:6px;border-radius:12px;background:var(--paper);max-width:95vw}
+dialog::backdrop{background:#000a}
+dialog img{display:block;max-width:90vw;max-height:80vh}
+footer{bottom:0;height:var(--foot);left:298px;border-top:1px solid var(--line)}
+footer small{margin-left:auto}
+#meter{position:absolute;left:0;top:-2px;height:3px;background:#6159ee}
+#menu{display:none}
+@media(max-width:900px){
+#menu{display:block}aside{display:none;max-width:91vw;box-shadow:6px 5px 20px #0002}aside.show{display:block}
+main{margin-left:0;padding:14px}footer{left:0}header,footer{padding:0 12px;gap:6px}
+header small,.avatar{display:none}header strong{font-size:15px}
+.ask{max-width:94%}.answer{padding:12px}
+}
+@media(max-width:640px){
+body{font-size:14px}header strong{font-size:0}header strong:after{content:"HomeGuard";font-size:15px}
+#book{display:none}button,.btn{padding:7px;font-size:12px}footer small{font-size:11px}
+.meta{gap:5px}h2{font-size:15px}h2 span{letter-spacing:0}.bubble{padding:10px 13px}
+}
+</style>
+<header><button id="menu">目录</button><div><strong>HomeGuard · 项目演进与对话历史</strong><small>STM32F429　从第一次建工程到多端联调</small></div><a class="btn" id="book">图文手记 ↗</a><button id="collapse">折叠行动</button><button id="theme">深色</button></header>
+<aside><h3>项目档案</h3>
+<div class="info"><b>12 条起步消息 · 12 组后续记录</b><br>作者原话有节选，个人路径已省略。Codex 卡片为事后复盘，依据对话、代码和实测记录整理。<br><a class="more" href="https://github.com/MinMie998/HomeGuard" target="_blank" rel="noopener">GitHub 仓库 ↗</a></div>
+<h3>筛选记录</h3><div class="filters"></div>
+<h3><label for="query">检索原话、行动和产物</label></h3><input id="query" type="search" placeholder="试试：方块、Keil、偏左">
+<h3>按阶段跳转或回放</h3><nav></nav></aside>
+<main><div class="wrap"><details id="overview"><summary>工程概览　·　语言、架构与文件入口</summary><p><b>STM32</b>　C 和启动汇编，Keil ARM Compiler 5。App 负责采样和状态判断，BSP 接外设，UI 绘制界面，Comm 编码串口数据。</p><p><b>电脑和手机</b>　C# 监视器读取文本。网页和 Node.js 终端解析二进制。ESP32-S3 从 PC12 接收遥测，Android 通过 HTTP 读取网关快照。</p><p><b>阅读顺序</b>　前三个阶段以实际工程为线索。后续内容按主题合并，保留实验与演示版本的区别。回放按阅读节奏逐条显示，间隔不代表真实工时。</p></details><div id="feed"></div></div></main>
+<footer><div id="meter"></div><button id="play" class="primary">▶ 回放</button><button id="next">下一条</button><button id="speed">1×</button><button id="all">看全部</button><small id="count" aria-live="polite"></small></footer>
+<dialog><button>关闭 ×</button><img alt="放大预览"></dialog>
+<script>
+const {stages,posts}=/*DATA*/
+const $=s=>document.querySelector(s)
+const base=location.protocol==='file:'?'https://minmie998.github.io/HomeGuard/':'./'
+$('#book').href=base+'journal.html'
+const pad=n=>String(n).padStart(2,'0')
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let mode=0,timer=null,rate=1,cursor=null,expanded=true,shown=[]
+const filters=[['全部',p=>true],['起步',p=>p.n<=12],['关键转折',p=>p.key],['有图',p=>p.images.length]]
+function stop(){clearTimeout(timer);timer=null}
+function home(){window.scrollTo(0,0)}
+function closeMenu(){$('aside').classList.remove('show')}
+function reset(){stop();cursor=null;render();home()}
+function move(i){
+ const el=$('#r'+i)
+ if(el)el.scrollIntoView({block:'start'})
+}
+function update(){
+ document.body.classList.toggle('playing',cursor!==null)
+ const n=cursor===null?shown.length:cursor+1
+ $('#count').textContent=n+' / '+shown.length
+ $('#meter').style.width=(shown.length?100*n/shown.length:0)+'%'
+ $('#play').textContent=timer?'Ⅱ 暂停':cursor===null?'▶ 回放':n===shown.length?'↻ 重播':'▶ 继续'
+ $('#next').disabled=!shown.length||cursor===shown.length-1
+ $('#play').disabled=!shown.length
+}
+function reveal(index,playing){
+ stop()
+ if(!shown.length)return update()
+ cursor=index
+ document.querySelectorAll('article,h2').forEach(el=>el.hidden=Number(el.dataset.i)>index)
+ if(playing&&index<shown.length-1)timer=setTimeout(()=>reveal(index+1,true),9000/rate)
+ update()
+ move(shown[index].n)
+}
+function stage(i,play){
+ mode=0;$('#query').value='';reset();closeMenu()
+ const index=shown.findIndex(p=>p.stage===i)
+ if(play)reveal(index,true);else move(shown[index].n)
+}
+$('nav').innerHTML=stages.map((s,i)=>{
+ const a=posts.filter(p=>p.stage===i)
+ return '<div class="stage"><button>'+pad(i+1)+'　'+s+'<small>R'+pad(a[0].n)+' – R'+pad(a.at(-1).n)+'</small></button><button aria-label="从阶段'+(i+1)+'回放">▶</button></div>'
+}).join('')
+document.querySelectorAll('.stage').forEach((el,i)=>{el.firstChild.onclick=()=>stage(i,false);el.lastChild.onclick=()=>stage(i,true)})
+function source(p){
+ const files={3:'MDK-ARM/HomeGuard_F429.uvprojx',5:'BSP/touch.c',7:'UI/screen.c',9:'UI/screen.c',10:'UI/screen.c',11:'Comm/telemetry.c'}
+ const file=files[p.n]
+ return file?'　<a class="more" target="_blank" rel="noopener" href="https://github.com/MinMie998/HomeGuard/blob/4ac0415/stm32/Projects/HomeGuard_F429/'+file+'">查看源码 ↗</a>':''
+}
+function render(){
+ const q=$('#query').value.trim().toLowerCase()
+ shown=posts.filter(p=>filters[mode][1](p)&&[p.title,p.note,...p.messages,...p.act,p.out,stages[p.stage]].join(' ').toLowerCase().includes(q))
+ $('.filters').innerHTML=filters.map(([label,test],i)=>'<button class="'+(i===mode?'selected':'')+'">'+label+' ('+posts.filter(test).length+')</button>').join('')
+ document.querySelectorAll('.filters button').forEach((btn,i)=>btn.onclick=()=>{mode=i;reset();closeMenu()})
+ $('#feed').innerHTML=shown.map((p,i)=>{
+ const pics=p.images.length?'<div class="pics">'+p.images.map((src,j)=>'<img tabindex="0" role="button" loading="lazy" alt="'+esc(p.title)+' · 图 '+(j+1)+'" src="'+src+'">').join('')+'</div>':''
+ const start=i===0||p.stage!==shown[i-1].stage
+ return (start?'<h2 data-i="'+i+'"><span>阶段 '+pad(p.stage+1)+'</span>'+stages[p.stage]+'</h2>':'')+
+ '<article data-i="'+i+'" id="r'+p.n+'"><div class="ask"><small>项目作者　·　'+(p.n<=12?'原话摘录':'按主题摘录')+'</small>'+
+ (p.n===1?'<small>附件　《嵌入式系统与设计》安防系统开发任务书.docx</small>':'')+p.messages.map(m=>'<div class="bubble">'+esc(m)+'</div>').join('')+(p.n===8?pics:'')+'</div>'+
+ '<div class="reply"><div class="avatar">C</div><div class="body"><div class="meta"><span class="tag">Codex 复盘</span><small>R'+pad(p.n)+'</small><b>'+esc(p.title)+'</b>'+(p.key?'<span class="star">★ 关键转折</span>':'')+'</div>'+
+ '<div class="answer"><p>'+esc(p.note)+'</p><details '+(expanded?'open':'')+'><summary>'+(p.n===8?'排查建议':'行动与实现')+' · '+p.act.length+' 项</summary><ol>'+p.act.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ol></details>'+
+ '<div class="result"><b>产物与验证</b>'+esc(p.out)+'</div>'+
+ (p.n===8?'':pics)+
+ '<a class="more" href="'+base+p.link+'.html" target="_blank" rel="noopener">'+(location.protocol==='file:'?'在线教程':'延伸阅读')+' ↗</a>'+source(p)+'</div></div></div></article>'
+ }).join('')||'<p>没有匹配的记录。请更换关键词，或点击「看全部」。</p>'
+ update()
+ highlight()
+}
+function highlight(){
+ const nodes=[...document.querySelectorAll('article:not([hidden])')]
+ const focus=nodes.find(el=>el.getBoundingClientRect().bottom>100)||nodes.at(-1)
+ document.querySelectorAll('.stage').forEach((el,i)=>el.classList.toggle('active',focus&&shown[+focus.dataset.i].stage===i))
+}
+window.addEventListener('scroll',highlight,{passive:true})
+$('#query').oninput=reset
+$('#query').onkeydown=e=>{if(e.key==='Enter')closeMenu()}
+$('#menu').onclick=()=>$('aside').classList.toggle('show')
+$('main').addEventListener('click',closeMenu)
+$('#collapse').onclick=()=>{expanded=!expanded;document.querySelectorAll('article details').forEach(d=>d.open=expanded);$('#collapse').textContent=expanded?'折叠行动':'展开行动'}
+$('#theme').onclick=()=>$('#theme').textContent=document.documentElement.classList.toggle('dark')?'浅色':'深色'
+$('#play').onclick=()=>{closeMenu();if(timer){stop();update()}else reveal(cursor===null||cursor===shown.length-1?0:cursor,true)}
+$('#next').onclick=()=>{closeMenu();reveal(cursor===null?0:Math.min(cursor+1,shown.length-1),false)}
+$('#speed').onclick=()=>{rate=rate===4?1:rate*2;$('#speed').textContent=rate+'×';if(timer)reveal(cursor,true)}
+$('#all').onclick=()=>{mode=0;$('#query').value='';closeMenu();reset()}
+const dlg=$('dialog')
+function zoom(e){
+ if(e.target.tagName!=='IMG')return
+ stop();update();$('dialog img').src=e.target.src;dlg.showModal()
+}
+$('#feed').onclick=zoom
+$('#feed').onkeydown=e=>{if(e.key==='Enter')zoom(e)}
+dlg.onclick=()=>dlg.close()
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()})
+render()
+</script></html>
