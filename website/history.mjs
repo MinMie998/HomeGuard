@@ -4,11 +4,15 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const read = (f) => readFileSync(resolve(root, f), 'utf8')
-const img = (f) =>
-  'data:image/png;base64,' +
-  readFileSync(
-    resolve(root, f === 'warm' ? '../simulator/Simulator/preview.png' : 'pages/images/' + f)
-  ).toString('base64')
+const img = (f) => {
+  const mime = f.endsWith('.jpg') || f.endsWith('.jpeg') ? 'image/jpeg' : 'image/png'
+  return (
+    `data:${mime};base64,` +
+    readFileSync(
+      resolve(root, f === 'warm' ? '../simulator/Simulator/preview.png' : 'pages/images/' + f)
+    ).toString('base64')
+  )
+}
 
 const PHASES = [
   { id: 1, name: '阶段 1 · STM32 起步：建工程、点亮屏幕与触摸校准', span: '12-02 起步' },
@@ -273,7 +277,8 @@ const ROUNDS = [
       '移植暖色玄关门 `EntrywayDoorCanvas` 并支持一键切换 3D 交互门 `Door3DCanvas` 与 HC-SR04 标尺',
       '配置 `.github/workflows/android-release.yml` 固定 Keystore 签名、生成 `latest.json` 与 `SHA256SUMS.txt`，启用 R8 代码与资源裁剪并增加后台保活开关'
     ],
-    artifacts: ['`app/` Android 原生工程与 GitHub Releases 自动化发版流水线（`v1.0.1` → `v1.0.7` 连续通过）']
+    artifacts: ['`app/` Android 原生工程与 GitHub Releases 自动化发版流水线（`v1.0.1` → `v1.0.7` 连续通过）'],
+    images: ['app-cards.jpg', 'app-monitor-alert.jpg', 'app-monitor-near.jpg']
   },
   {
     id: 'r15',
@@ -290,7 +295,8 @@ const ROUNDS = [
       '在监控页、离线报错条与联调页均接入一键「自动搜索设备」入口，并新增 `GatewayDiscoveryTest.kt` 单测',
       '通过 19/19 单元测试与 R8 Release 编译，云端发布 `app-v1.0.8` 并实机验证搜索成功'
     ],
-    artifacts: ['`HomeGuard-v1.0.8.apk` 正式发布，实机确认无需手动查 IP 即可搜到 ESP32']
+    artifacts: ['`HomeGuard-v1.0.8.apk` 正式发布，实机确认无需手动查 IP 即可搜到 ESP32'],
+    images: ['app-discovery.jpg']
   },
   {
     id: 'r16',
@@ -313,7 +319,8 @@ const ROUNDS = [
       ['自动择优', '按测速结果优先最新版本且最低延迟线路，遇慢速自动顺序回退'],
       ['内置节点', 'GitHub 直连 · `gh-proxy.com` · `ghfast.top` · `hk.gh-proxy.com` · `gh-proxy.org` · `hub.gitmirror.com`'],
       ['兜底能力', '支持自定义镜像前缀自动去重加入、下载中一键「切下一线路」/「取消」及「浏览器下载 ↗」']
-    ]
+    ],
+    images: ['app-updater.jpg']
   },
   {
     id: 'r17',
