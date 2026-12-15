@@ -347,6 +347,22 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
   display:grid;
   gap:10px;
 }
+.msg-body{font-size:13.8px;color:var(--ink);line-height:1.68;word-break:break-word}
+.msg-body.is-clamped{max-height:300px;overflow:hidden;position:relative}
+.msg-body.is-clamped::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(to bottom,transparent,var(--surface));pointer-events:none}
+.msg-body h3,.msg-body h4{font-size:14px;font-weight:800;margin:8px 0 4px;color:var(--ink)}
+.msg-body p{margin:4px 0}
+.msg-body ul,.msg-body ol{padding-left:20px;margin:4px 0}
+.msg-body li{margin:2px 0}
+.msg-body pre{background:#0f172a;color:#e2e8f0;padding:10px 12px;border-radius:9px;overflow-x:auto;font:500 12px/1.55 Consolas,Monaco,monospace;margin:6px 0}
+.msg-body pre code{background:none;border:none;color:inherit;padding:0}
+.expand-btn{justify-self:start;padding:4px 11px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface-2);color:var(--primary);font-size:12px;font-weight:700;cursor:pointer}
+.expand-btn:hover{border-color:var(--primary)}
+.prog-box{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--ink-2)}
+.prog-box summary{cursor:pointer;padding:6px 10px;font-weight:650;list-style:none}
+.prog-box summary::-webkit-details-marker{display:none}
+.prog-list{padding:4px 12px 10px 24px;display:grid;gap:6px}
+.user-tool-tag{font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid var(--line-strong);color:var(--muted)}
 .round-wrap.is-key .bubble-ai{border-color:var(--amber-line)}
 .reply-lead{font-size:14px;color:var(--ink);line-height:1.62}
 .action-box{background:var(--surface-2);border:1px solid var(--line);border-radius:11px;overflow:hidden}
@@ -505,7 +521,7 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
     </div>
     <div class="top-acts">
       <button type="button" class="top-btn" id="overview-btn">双工具分工与转折</button>
-      <button type="button" class="top-btn" id="toggle-actions-btn">折叠执行动作</button>
+      <button type="button" class="top-btn" id="toggle-actions-btn">展开全部长回复</button>
       <button type="button" class="top-btn" id="theme-btn">深色模式</button>
       <a class="top-btn" href="./index.html">官网首页 ↗</a>
       <a class="top-btn primary-link" href="./start.html">文档总览 ↗</a>
@@ -514,7 +530,7 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
 
   <div class="view-bar">
     <div class="view-tabs" role="tablist">
-      <button type="button" class="vtab is-active" id="tab-chat" role="tab" aria-selected="true">💬 21 轮完整会话回放</button>
+      <button type="button" class="vtab is-active" id="tab-chat" role="tab" aria-selected="true">💬 完整原汁原味对话实录</button>
       <button type="button" class="vtab" id="tab-tech" role="tab" aria-selected="false">🧩 技术栈与架构深解</button>
     </div>
     <div class="tech-anchors" id="tech-anchors" hidden>
@@ -533,16 +549,16 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
         <div class="meta-box">
           <div><strong>时间跨度：</strong><code>12-02</code> → <code>12-15</code></div>
           <div><strong>协作工具：</strong><span class="tag-pill is-codex">Codex</span> + <span class="tag-pill is-ag">Antigravity</span></div>
-          <div>已剔除零碎环境/下载报错干扰，保留真实需求、架构拍板与核心交付产物。</div>
+          <div>直接从真实会话日志还原，保留多气泡连发与完整回复，不做缩写概括（仅脱敏本机路径与密钥、剔除 Keil 下载报错）。</div>
           <div><a href="https://github.com/MinMie998/HomeGuard" target="_blank" rel="noopener">GitHub 仓库 ↗</a> · <a href="./desktop.html">上位机架构 ↗</a></div>
         </div>
       </div>
 
       <div>
-        <div class="side-block-title">按工具 / 里程碑筛选</div>
+        <div class="side-block-title">按工具 / 类型筛选</div>
         <div class="filter-pills" id="tool-filters">
-          <button type="button" class="fpill is-active" data-filter="all">全部 (21)</button>
-          <button type="button" class="fpill" data-filter="key">★ 关键转折</button>
+          <button type="button" class="fpill is-active" data-filter="all">全部对话</button>
+          <button type="button" class="fpill" data-filter="user">仅看你的原话</button>
           <button type="button" class="fpill" data-filter="Codex">Codex</button>
           <button type="button" class="fpill" data-filter="Antigravity">Antigravity</button>
         </div>
@@ -573,8 +589,8 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
         </div>
         <div class="finale-banner" id="finale-banner" hidden>
           <div>
-            <div class="finale-title">全部 21 轮核心演进已展示完毕</div>
-            <div class="finale-sub">从 STM32 起步建工程、触摸校准，到 ESP32 网关、Android NFC App 与 3 款 PC 上位机完整上线。</div>
+            <div class="finale-title">全部原汁原味双工具对话已展示完毕</div>
+            <div class="finale-sub">完整记录了从 12-02 起步建工程到 12-15 多端上位机与文档站上线的每一条真实互动。</div>
           </div>
           <div class="finale-links">
             <a class="flink-btn" href="./desktop.html">查看上位机架构与编译清单</a>
@@ -729,7 +745,8 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
 (function () {
   var DATA = JSON.parse(document.getElementById('history-data').textContent);
   var PHASES = DATA.phases;
-  var ROUNDS = DATA.rounds;
+  var MESSAGES = DATA.messages;
+  var IMAGES = DATA.images || {};
   var $ = function (id) { return document.getElementById(id); };
 
   function esc(s) {
@@ -738,12 +755,42 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
   function fmtInline(s) {
     return esc(s)
       .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  }
+  function renderMd(raw) {
+    var parts = String(raw || '').split(/```/);
+    var html = [];
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2 === 1) {
+        var code = parts[i].replace(/^[a-zA-Z0-9_-]*\r?\n/, '');
+        html.push('<pre><code>' + esc(code) + '</code></pre>');
+      } else {
+        var lines = parts[i].split(/\r?\n/);
+        var inUl = false;
+        for (var j = 0; j < lines.length; j++) {
+          var ln = lines[j];
+          if (/^\s*[-*•]\s+/.test(ln)) {
+            if (!inUl) { html.push('<ul>'); inUl = true; }
+            html.push('<li>' + fmtInline(ln.replace(/^\s*[-*•]\s+/, '')) + '</li>');
+          } else {
+            if (inUl) { html.push('</ul>'); inUl = false; }
+            if (/^#{1,4}\s+/.test(ln)) {
+              html.push('<h4>' + fmtInline(ln.replace(/^#{1,4}\s+/, '')) + '</h4>');
+            } else if (ln.trim()) {
+              html.push('<p>' + fmtInline(ln) + '</p>');
+            }
+          }
+        }
+        if (inUl) html.push('</ul>');
+      }
+    }
+    return html.join('');
   }
 
   var curFilter = 'all';
   var curKw = '';
-  var actionsOpen = true;
+  var expandAllLong = false;
   var replayMode = false;
   var replayRunning = false;
   var replayQueue = [];
@@ -751,9 +798,9 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
   var replaySeq = 0;
   var replayTimers = [];
   var speedLevels = [
-    { label: '1× 语速', thinkMs: 650, gapMs: 1100 },
-    { label: '2× 语速', thinkMs: 320, gapMs: 520 },
-    { label: '极速', thinkMs: 120, gapMs: 220 }
+    { label: '1× 语速', gapMs: 750 },
+    { label: '2× 语速', gapMs: 360 },
+    { label: '极速', gapMs: 120 }
   ];
   var speedIdx = 0;
 
@@ -789,23 +836,22 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
   lb.addEventListener('click', function () { lb.hidden = true; });
 
   $('toggle-actions-btn').addEventListener('click', function () {
-    actionsOpen = !actionsOpen;
-    $('toggle-actions-btn').textContent = actionsOpen ? '折叠执行动作' : '展开执行动作';
-    var boxes = document.querySelectorAll('.action-box');
-    for (var i = 0; i < boxes.length; i++) boxes[i].open = actionsOpen;
+    expandAllLong = !expandAllLong;
+    $('toggle-actions-btn').textContent = expandAllLong ? '折叠过长回复' : '展开全部长回复';
+    renderAllImmediate();
   });
 
-  function getFilteredRounds() {
+  function getFilteredMessages() {
     var out = [];
-    for (var i = 0; i < ROUNDS.length; i++) {
-      var r = ROUNDS[i];
-      if (curFilter === 'key' && !r.is_key) continue;
-      if ((curFilter === 'Codex' || curFilter === 'Antigravity') && r.tool !== curFilter) continue;
+    for (var i = 0; i < MESSAGES.length; i++) {
+      var m = MESSAGES[i];
+      if (curFilter === 'user' && m.role !== 'user') continue;
+      if ((curFilter === 'Codex' || curFilter === 'Antigravity') && m.tool !== curFilter) continue;
       if (curKw) {
-        var hay = (r.title + ' ' + r.user_quote + ' ' + r.reply_lead + ' ' + r.actions.join(' ') + ' ' + r.artifacts.join(' ')).toLowerCase();
+        var hay = (m.time + ' ' + m.tool + ' ' + m.text + ' ' + (m.progress ? m.progress.join(' ') : '')).toLowerCase();
         if (hay.indexOf(curKw) < 0) continue;
       }
-      out.push(r);
+      out.push(m);
     }
     return out;
   }
@@ -823,147 +869,118 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
     return d;
   }
 
-  function buildUserRow(r) {
-    var row = document.createElement('div');
-    row.className = 'msg-row is-user';
-    var col = document.createElement('div');
-    col.className = 'msg-col-user';
-    var meta = document.createElement('div');
-    meta.className = 'msg-meta-user';
-    meta.innerHTML = '<span>' + esc(r.time) + '</span><span class="user-badge">你 · 原话</span>';
-    col.appendChild(meta);
-    if (r.attachments && r.attachments.length) {
-      var ar = document.createElement('div');
-      ar.className = 'attach-row';
-      for (var i = 0; i < r.attachments.length; i++) {
-        var chip = document.createElement('span');
-        chip.className = 'attach-chip';
-        chip.textContent = r.attachments[i];
-        ar.appendChild(chip);
+  function buildBubble(m, animate) {
+    if (m.role === 'user') {
+      var row = document.createElement('div');
+      row.className = 'msg-row is-user' + (animate ? ' anim-pop' : '');
+      row.id = 'msg-' + m.id;
+      var col = document.createElement('div');
+      col.className = 'msg-col-user';
+      var meta = document.createElement('div');
+      meta.className = 'msg-meta-user';
+      meta.innerHTML = '<span>' + esc(m.time) + '</span><span class="user-tool-tag">→ ' + esc(m.tool) + '</span><span class="user-badge">你</span>';
+      col.appendChild(meta);
+      if (m.files && m.files.length) {
+        var ar = document.createElement('div');
+        ar.className = 'attach-row';
+        for (var i = 0; i < m.files.length; i++) {
+          var chip = document.createElement('span');
+          chip.className = 'attach-chip';
+          chip.textContent = '📎 ' + m.files[i];
+          ar.appendChild(chip);
+        }
+        col.appendChild(ar);
       }
-      col.appendChild(ar);
+      var b = document.createElement('div');
+      b.className = 'bubble-user';
+      b.innerHTML = fmtInline(m.text).replace(/\r?\n/g, '<br>');
+      col.appendChild(b);
+      row.appendChild(col);
+      return row;
     }
-    var b = document.createElement('div');
-    b.className = 'bubble-user';
-    b.innerHTML = fmtInline(r.user_quote);
-    col.appendChild(b);
-    row.appendChild(col);
-    return row;
-  }
 
-  function buildAiRow(r) {
-    var isCodex = r.tool === 'Codex';
-    var row = document.createElement('div');
-    row.className = 'msg-row msg-ai ' + (isCodex ? 'is-codex' : 'is-ag');
+    var isCodex = m.tool === 'Codex';
+    var aRow = document.createElement('div');
+    aRow.className = 'msg-row msg-ai ' + (isCodex ? 'is-codex' : 'is-ag') + (animate ? ' anim-pop' : '');
+    aRow.id = 'msg-' + m.id;
 
     var av = document.createElement('div');
     av.className = 'avatar ' + (isCodex ? 'is-codex' : 'is-ag');
     av.textContent = isCodex ? 'C' : 'A';
 
-    var col = document.createElement('div');
-    col.className = 'msg-col-ai';
+    var aCol = document.createElement('div');
+    aCol.className = 'msg-col-ai';
 
-    var meta = document.createElement('div');
-    meta.className = 'msg-meta-ai';
-    meta.innerHTML =
-      '<span class="tag-pill ' + (isCodex ? 'is-codex' : 'is-ag') + '">' + esc(r.tool) + '</span>' +
-      '<span class="round-id">' + esc(r.id.toUpperCase()) + '</span>' +
-      '<span class="round-title">' + esc(r.title) + '</span>' +
-      (r.is_key ? '<span class="tag-pill is-key">★ 关键转折</span>' : '');
+    var aMeta = document.createElement('div');
+    aMeta.className = 'msg-meta-ai';
+    aMeta.innerHTML =
+      '<span class="tag-pill ' + (isCodex ? 'is-codex' : 'is-ag') + '">' + esc(m.tool) + '</span>' +
+      '<span class="round-id">' + esc(m.time) + '</span>';
 
     var bubble = document.createElement('div');
     bubble.className = 'bubble-ai';
 
-    var lead = document.createElement('div');
-    lead.className = 'reply-lead';
-    lead.innerHTML = fmtInline(r.reply_lead);
-    bubble.appendChild(lead);
-
-    if (r.actions && r.actions.length) {
-      var det = document.createElement('details');
-      det.className = 'action-box';
-      det.open = actionsOpen;
-      var sum = document.createElement('summary');
-      sum.textContent = '▾ 执行动作（' + r.actions.length + ' 项）';
-      var ol = document.createElement('ol');
-      ol.className = 'action-list';
-      for (var i = 0; i < r.actions.length; i++) {
-        var li = document.createElement('li');
-        li.innerHTML = fmtInline(r.actions[i]);
-        ol.appendChild(li);
+    if (m.progress && m.progress.length) {
+      var pd = document.createElement('details');
+      pd.className = 'prog-box';
+      var ps = document.createElement('summary');
+      ps.textContent = '▸ 中间过程播报（' + m.progress.length + ' 条）';
+      var pl = document.createElement('ol');
+      pl.className = 'prog-list';
+      for (var p = 0; p < m.progress.length; p++) {
+        var pli = document.createElement('li');
+        pli.innerHTML = fmtInline(m.progress[p]).replace(/\r?\n/g, '<br>');
+        pl.appendChild(pli);
       }
-      det.appendChild(sum);
-      det.appendChild(ol);
-      bubble.appendChild(det);
+      pd.appendChild(ps);
+      pd.appendChild(pl);
+      bubble.appendChild(pd);
     }
 
-    if (r.artifacts && r.artifacts.length) {
-      var ab = document.createElement('div');
-      ab.className = 'artifact-box';
-      var ah = document.createElement('div');
-      ah.className = 'art-head';
-      ah.textContent = '📦 阶段交付与验证';
-      var ul = document.createElement('ul');
-      ul.className = 'art-list';
-      for (var j = 0; j < r.artifacts.length; j++) {
-        var ali = document.createElement('li');
-        ali.innerHTML = fmtInline(r.artifacts[j]);
-        ul.appendChild(ali);
-      }
-      ab.appendChild(ah);
-      ab.appendChild(ul);
-      bubble.appendChild(ab);
+    var isLong = m.text.length > 650 && !expandAllLong;
+    var body = document.createElement('div');
+    body.className = 'msg-body' + (isLong ? ' is-clamped' : '');
+    body.innerHTML = renderMd(m.text);
+    bubble.appendChild(body);
+
+    if (isLong) {
+      var exp = document.createElement('button');
+      exp.type = 'button';
+      exp.className = 'expand-btn';
+      exp.textContent = '展开完整回复（' + m.text.length + ' 字）';
+      exp.addEventListener('click', function () {
+        var clamped = body.classList.toggle('is-clamped');
+        exp.textContent = clamped ? '展开完整回复（' + m.text.length + ' 字）' : '收起长回复';
+      });
+      bubble.appendChild(exp);
     }
 
-    if (r.extra_rows && r.extra_rows.length) {
-      var eb = document.createElement('div');
-      eb.className = 'extra-box';
-      var et = document.createElement('div');
-      et.className = 'extra-title';
-      et.textContent = r.extra_title || '关键明细';
-      var eg = document.createElement('div');
-      eg.className = 'extra-grid';
-      for (var k = 0; k < r.extra_rows.length; k++) {
-        var er = document.createElement('div');
-        er.className = 'extra-row';
-        var ek = document.createElement('div');
-        ek.className = 'extra-k';
-        ek.innerHTML = fmtInline(r.extra_rows[k][0]);
-        var ev = document.createElement('div');
-        ev.className = 'extra-v';
-        ev.innerHTML = fmtInline(r.extra_rows[k].slice(1).join(' · '));
-        er.appendChild(ek);
-        er.appendChild(ev);
-        eg.appendChild(er);
-      }
-      eb.appendChild(et);
-      eb.appendChild(eg);
-      bubble.appendChild(eb);
-    }
-
-    if (r.images && r.images.length) {
+    if (m.images && m.images.length) {
       var pr = document.createElement('div');
       pr.className = 'pics-row';
-      for (var m = 0; m < r.images.length; m++) {
-        (function (src) {
-          var img = document.createElement('img');
-          img.src = src;
-          img.alt = r.title;
-          img.addEventListener('click', function () {
-            $('lightbox-img').src = src;
+      for (var k = 0; k < m.images.length; k++) {
+        var src = IMAGES[m.images[k]];
+        if (!src) continue;
+        (function (u) {
+          var imgEl = document.createElement('img');
+          imgEl.src = u;
+          imgEl.alt = '实机与界面截图';
+          imgEl.loading = 'lazy';
+          imgEl.addEventListener('click', function () {
+            $('lightbox-img').src = u;
             lb.hidden = false;
           });
-          pr.appendChild(img);
-        })(r.images[m]);
+          pr.appendChild(imgEl);
+        })(src);
       }
       bubble.appendChild(pr);
     }
 
-    col.appendChild(meta);
-    col.appendChild(bubble);
-    row.appendChild(av);
-    row.appendChild(col);
-    return row;
+    aCol.appendChild(aMeta);
+    aCol.appendChild(bubble);
+    aRow.appendChild(av);
+    aRow.appendChild(aCol);
+    return aRow;
   }
 
   function scrollBottom() {
@@ -976,17 +993,17 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
     if (!replayMode) {
       $('btn-replay').textContent = '▶ 从头回放';
       $('btn-step').disabled = false;
-      $('replay-status').textContent = '已展示 ' + total + ' / ' + total + ' 轮 · 点击「从头回放」体验实时会话感';
+      $('replay-status').textContent = '共 ' + total + ' 条真实对话气泡（不缩写）· 支持按阶段跳转与回放';
     } else if (replayCursor >= total && !replayRunning) {
       $('btn-replay').textContent = '▶ 重新回放';
       $('btn-step').disabled = true;
-      $('replay-status').textContent = '回放完成（' + total + ' / ' + total + ' 轮）';
+      $('replay-status').textContent = '回放完成（' + total + ' / ' + total + ' 条）';
     } else {
       $('btn-replay').textContent = replayRunning ? '⏸ 暂停回放' : '▶ 继续回放';
       $('btn-step').disabled = replayRunning || replayCursor >= total;
-      $('replay-status').textContent = (replayRunning ? '实时回放中：第 ' : '已暂停：第 ') + replayCursor + ' / ' + total + ' 轮';
+      $('replay-status').textContent = (replayRunning ? '实时回放中：第 ' : '已暂停：第 ') + replayCursor + ' / ' + total + ' 条';
     }
-    var hasLast = replayQueue.length > 0 && replayCursor >= replayQueue.length && replayQueue[replayQueue.length - 1].id === ROUNDS[ROUNDS.length - 1].id;
+    var hasLast = replayQueue.length > 0 && replayCursor >= replayQueue.length && replayQueue[replayQueue.length - 1].id === MESSAGES[MESSAGES.length - 1].id;
     $('finale-banner').hidden = !hasLast;
   }
 
@@ -994,31 +1011,28 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
     clearReplayTimers();
     replayMode = false;
     replayRunning = false;
-    replayQueue = getFilteredRounds();
+    replayQueue = getFilteredMessages();
     replayCursor = replayQueue.length;
     var inner = $('chat-inner');
-    inner.innerHTML = '';
+    var frag = document.createDocumentFragment();
     var lastPhase = -1;
     for (var i = 0; i < replayQueue.length; i++) {
-      var r = replayQueue[i];
-      if (r.phase !== lastPhase) {
-        inner.appendChild(buildPhaseDivider(r.phase));
-        lastPhase = r.phase;
+      var m = replayQueue[i];
+      if (m.phase !== lastPhase) {
+        frag.appendChild(buildPhaseDivider(m.phase));
+        lastPhase = m.phase;
       }
-      var wrap = document.createElement('div');
-      wrap.className = 'round-wrap' + (r.is_key ? ' is-key' : '');
-      wrap.id = 'round-' + r.id;
-      wrap.appendChild(buildUserRow(r));
-      wrap.appendChild(buildAiRow(r));
-      inner.appendChild(wrap);
+      frag.appendChild(buildBubble(m, false));
     }
+    inner.innerHTML = '';
+    inner.appendChild(frag);
     $('empty-box').hidden = replayQueue.length > 0;
     $('arch-teaser').hidden = !(curFilter === 'all' && !curKw);
     updateDockUi();
   }
 
   var lastRenderedPhase = -1;
-  function playRoundAt(idx, autoChain) {
+  function playAt(idx, autoChain) {
     if (idx >= replayQueue.length) {
       replayRunning = false;
       $('typing-indicator').hidden = true;
@@ -1026,48 +1040,31 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
       return;
     }
     var seq = replaySeq;
-    var r = replayQueue[idx];
+    var m = replayQueue[idx];
     var inner = $('chat-inner');
-    if (r.phase !== lastRenderedPhase) {
-      inner.appendChild(buildPhaseDivider(r.phase));
-      lastRenderedPhase = r.phase;
+    if (m.phase !== lastRenderedPhase) {
+      inner.appendChild(buildPhaseDivider(m.phase));
+      lastRenderedPhase = m.phase;
     }
-    var wrap = document.createElement('div');
-    wrap.className = 'round-wrap anim-pop' + (r.is_key ? ' is-key' : '');
-    wrap.id = 'round-' + r.id;
-    wrap.appendChild(buildUserRow(r));
-    inner.appendChild(wrap);
-
-    var isCodex = r.tool === 'Codex';
-    $('typing-avatar').className = 'avatar ' + (isCodex ? 'is-codex' : 'is-ag');
-    $('typing-avatar').textContent = isCodex ? 'C' : 'A';
-    $('typing-text').textContent = r.tool + ' 正在思考并执行操作';
-    $('typing-indicator').hidden = false;
+    inner.appendChild(buildBubble(m, true));
+    replayCursor = idx + 1;
+    updateDockUi();
     scrollBottom();
-
+    if (!autoChain || replayCursor >= replayQueue.length) {
+      replayRunning = false;
+      updateDockUi();
+      return;
+    }
     var sp = speedLevels[speedIdx];
     replayTimers.push(setTimeout(function () {
-      if (seq !== replaySeq) return;
-      $('typing-indicator').hidden = true;
-      wrap.appendChild(buildAiRow(r));
-      replayCursor = idx + 1;
-      updateDockUi();
-      scrollBottom();
-      if (!autoChain || replayCursor >= replayQueue.length) {
-        replayRunning = false;
-        updateDockUi();
-        return;
-      }
-      replayTimers.push(setTimeout(function () {
-        if (seq !== replaySeq || !replayRunning) return;
-        playRoundAt(replayCursor, true);
-      }, sp.gapMs));
-    }, sp.thinkMs));
+      if (seq !== replaySeq || !replayRunning) return;
+      playAt(replayCursor, true);
+    }, sp.gapMs));
   }
 
   function startReplayFrom(startPhase) {
     clearReplayTimers();
-    var all = getFilteredRounds();
+    var all = getFilteredMessages();
     if (!all.length) return renderAllImmediate();
     if (startPhase) {
       var sub = [];
@@ -1084,7 +1081,7 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
     $('arch-teaser').hidden = true;
     $('empty-box').hidden = true;
     updateDockUi();
-    playRoundAt(0, true);
+    playAt(0, true);
   }
 
   $('btn-replay').addEventListener('click', function () {
@@ -1096,13 +1093,13 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
     } else {
       replayRunning = true;
       updateDockUi();
-      playRoundAt(replayCursor, true);
+      playAt(replayCursor, true);
     }
   });
   $('btn-step').addEventListener('click', function () {
     if (!replayMode) {
       clearReplayTimers();
-      replayQueue = getFilteredRounds();
+      replayQueue = getFilteredMessages();
       if (!replayQueue.length) return;
       replayMode = true;
       replayRunning = false;
@@ -1112,10 +1109,10 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
       $('arch-teaser').hidden = true;
       $('empty-box').hidden = true;
       updateDockUi();
-      playRoundAt(0, false);
+      playAt(0, false);
       return;
     }
-    if (!replayRunning && replayCursor < replayQueue.length) playRoundAt(replayCursor, false);
+    if (!replayRunning && replayCursor < replayQueue.length) playAt(replayCursor, false);
   });
   $('btn-speed').addEventListener('click', function () {
     speedIdx = (speedIdx + 1) % speedLevels.length;
@@ -1140,12 +1137,14 @@ a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
   var pNav = $('phase-nav');
   for (var pn = 0; pn < PHASES.length; pn++) {
     (function (ph) {
+      var cnt = 0;
+      for (var c = 0; c < MESSAGES.length; c++) if (MESSAGES[c].phase === ph.id) cnt++;
       var row = document.createElement('div');
       row.className = 'pnav-row';
       var jBtn = document.createElement('button');
       jBtn.type = 'button';
       jBtn.className = 'pnav-jump';
-      jBtn.innerHTML = '<div class="pnav-title">' + esc(ph.name) + '</div><div class="pnav-span">' + esc(ph.span) + '</div>';
+      jBtn.innerHTML = '<div class="pnav-title">' + esc(ph.name) + '</div><div class="pnav-span">' + esc(ph.span) + ' · ' + cnt + ' 条</div>';
       jBtn.addEventListener('click', function () {
         if (replayMode) renderAllImmediate();
         closeSidebar();
