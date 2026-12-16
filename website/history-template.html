@@ -5,34 +5,46 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>开发历程 · HomeGuard</title>
+<script>
+(() => {
+  let choice = 'auto'
+  try { choice = localStorage.getItem('vitepress-theme-appearance') || 'auto' } catch {}
+  document.documentElement.classList.toggle('dark', choice === 'dark' ||
+    (choice === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches))
+})()
+</script>
 <style>
 :root {
   color-scheme: light;
-  --bg: #f5f7f8;
+  --bg: #faf8f5;
   --paper: #fff;
-  --soft: #f3f6f7;
-  --ink: #182b36;
-  --text: #354955;
-  --quiet: #586c78;
-  --rule: #dce4e7;
-  --accent: #006c62;
-  --tint: #e0f3ee;
+  --soft: #f6f2ee;
+  --ink: #242428;
+  --text: #414147;
+  --quiet: #656267;
+  --rule: #e8e0da;
+  --accent: #ad471c;
+  --tint: #f9ede3;
+  --masthead: #fff;
+  --brand-button: #ad471c;
+  --brand-hover: #91390f;
   --mark: #ffdf89;
   --warn: #985410;
-  --shadow: 0 2px 4px rgb(29 55 69 / .035);
+  --shadow: 0 2px 5px rgb(60 38 24 / .035);
   --sticky: 74px;
 }
 :root.dark {
   color-scheme: dark;
-  --bg: #121b21;
-  --paper: #1b272f;
-  --soft: #23333e;
-  --ink: #eef5fa;
-  --text: #d4e0e6;
-  --quiet: #acbfc9;
-  --rule: #344650;
-  --accent: #70e1cc;
-  --tint: #183e3c;
+  --bg: #1b1b1f;
+  --paper: #222226;
+  --soft: #2c2929;
+  --ink: #eeeeef;
+  --text: #d9d5d6;
+  --quiet: #b8b0b1;
+  --rule: #393434;
+  --accent: #ffad76;
+  --tint: #3e2a20;
+  --masthead: #1b1b1f;
   --warn: #f4bb75;
   --shadow: none;
 }
@@ -70,25 +82,33 @@ svg { vertical-align: middle; flex: none; width: 18px; height: 18px; fill: none;
 .split { justify-content: space-between }
 .wrap { flex-wrap: wrap }
 .small { color: var(--quiet); font-size: 13px; font-variant-numeric: tabular-nums }
-.top { background: var(--paper); border-bottom: 1px solid var(--rule) }
-.top .shell { height: 68px }
-.brand { font-size: 20px; font-weight: 730; letter-spacing: -.6px; color: var(--ink) }
-.brand svg { width: 34px; height: 38px; stroke: none }
-.brand { white-space: nowrap; letter-spacing: 0; min-height: 44px }
-.brand .home-label { font-size: 15px; font-weight: 600 }
-.views { gap: 4px; margin-left: auto; font-size: 14px; font-weight: 520 }
-.views > * { padding: 0 15px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 9px; min-height: 38px }
-.views [aria-current=page] { color: var(--accent); background: var(--tint); font-weight: 650 }
-#theme { padding: 0 7px; margin-left: 10px; color: var(--quiet) }
+.top { position: relative; z-index: 5; background: var(--masthead); border-bottom: 1px solid var(--rule) }
+.sitebar { width: min(1376px,100% - 64px); height: 64px; margin: auto; gap: 22px }
+.brand { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; font-weight: 650; white-space: nowrap; color: var(--ink) }
+.site-search { display: inline-flex; gap: 8px; align-items: center; background: var(--soft); color: var(--quiet); border-radius: 8px; padding: 0 10px; font-size: 13px; flex: none }
+.site-search svg { width: 15px; height: 15px }
+.site-search kbd { border-color: var(--rule); font-size: 12px }
+.site-nav { display: flex; gap: 18px; align-items: center; margin-left: auto; white-space: nowrap; font-size: 13px; font-weight: 550 }
+.site-nav a { display: inline-flex; align-items: center; min-height: 42px }
+.site-nav [aria-current=page] { color: var(--accent); font-weight: 650 }
+.site-tools { gap: 7px; padding-left: 13px; border-left: 1px solid var(--rule); color: var(--quiet); flex: none }
+.site-tools > * { display: inline-grid; place-items: center; min-width: 34px; min-height: 40px; border-radius: 7px }
+.site-tools > *:hover { background: var(--soft) }
+#site-menu-toggle { display: none }
+.github svg { fill: currentColor; stroke: none; width: 19px; height: 19px }
 .dark .moon, :root:not(.dark) .sun { display: none }
-.intro { display: grid; grid-template-columns: 240px minmax(0,1fr); align-items: end; gap: 46px; padding: 34px 0 22px }
-h1 { font-size: 30px; letter-spacing: .02em }
+.intro { display: grid; grid-template-columns: 240px minmax(0,1fr); align-items: end; gap: 46px; padding: 32px 0 16px }
+h1 { font-size: 32px; letter-spacing: -.025em }
 #stats { margin-top: 4px; font-size: 14px }
 #stats b { font-weight: 640; margin-right: 3px }
 .latest { text-align: left; font-size: 14px; line-height: 1.7; display: flex; align-items: baseline; gap: 14px; padding: 12px 0 }
 .latest span:first-child { color: var(--warn); flex: none; font-weight: 600 }
 .latest span:first-child::before { display: inline-block; content: ""; background: currentColor; width: 7px; height: 7px; border-radius: 50%; margin: 0 8px 2px 0 }
 .latest small { flex: none; font-size: 13px; color: var(--accent); font-weight: 550 }
+.views { gap: 22px; border-bottom: 1px solid var(--rule); margin-bottom: 15px; font-size: 14px; font-weight: 570 }
+.views > * { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding-inline: 3px; color: var(--quiet) }
+.views [aria-current=page] { color: var(--accent); font-weight: 680 }
+.views [aria-current=page]::after { content: ''; position: absolute; inset: auto 2px -1px; height: 2px; background: currentColor; border-radius: 2px 2px 0 0 }
 .layout { display: grid; grid-template-columns: 240px minmax(0,1fr); align-items: start; gap: 46px; padding-bottom: 80px }
 .rail { position: sticky; top: 18px; max-height: calc(100dvh - 36px); overflow-y: auto; scrollbar-width: thin }
 .rail-head { padding: 8px 12px 12px; font-weight: 600 }
@@ -119,8 +139,8 @@ kbd { font: 14px/1.4 monospace; border: 1px solid var(--rule); padding: 0 6px; b
 .link { color: var(--accent); font-size: 14px; font-weight: 580; display: inline-flex; gap: 6px; align-items: center; justify-content: center }
 .link:hover { text-decoration: underline; text-underline-offset: 4px }
 .btn { background: var(--paper); border-radius: 8px; padding: 5px 13px; border: 1px solid var(--rule); font-size: 14px }
-.btn.primary,.btn.primary:hover { color: #fff; background: #006c62; border-color: #006c62 }
-.btn.primary:hover { background: #005850 }
+.btn.primary,.btn.primary:hover { color: #fff; background: var(--brand-button); border-color: var(--brand-button) }
+.btn.primary:hover { background: var(--brand-hover) }
 .group { margin: 27px 0 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px }
 .group:first-child { margin-top: 9px }
 .group h2 { font-size: 17px; font-weight: 640; flex: 1 1 325px }
@@ -183,8 +203,8 @@ tr:last-child td { border-bottom: none }
 #lightbox .row { padding: 0 6px 8px 10px }
 .player { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px; margin: 14px 0; background: var(--soft); border: 1px solid var(--rule); border-radius: 12px }
 .player input { accent-color: var(--accent); flex: 1 1 140px }
-#tech-pane { margin: 30px auto 70px }
-#tech-pane h1 { margin-bottom: 8px }
+#tech-pane { margin: 22px auto 70px }
+#tech-pane h2 { margin: 4px 0 8px }
 .tmod { background: var(--paper); padding: 24px; border: 1px solid var(--rule); border-radius: 14px; margin-top: 20px }
 .tmod-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px }
 .tmod-num { color: var(--accent); font-weight: 600; font-size: 14px }
@@ -192,21 +212,28 @@ tr:last-child td { border-bottom: none }
 .tmod .code-block { white-space: pre; overflow: auto }
 @media (max-width: 1040px) {
   .shell { width: calc(100% - 44px) }
+  .sitebar { width: calc(100% - 44px); gap: 14px }
+  .site-nav { gap: 12px }
   .intro,.layout { grid-template-columns: 210px minmax(0,1fr); gap: 24px }
   .latest { flex-wrap: wrap; gap: 5px 10px; padding: 0 }
   .latest span:nth-child(2) { order: 1; flex-basis: 100% }
   .stage { padding: 10px; gap: 5px }
   .card { padding-inline: 18px }
 }
+@media (max-width: 950px) {
+  .site-search { margin-left: auto }
+  #site-menu-toggle { display: inline-grid }
+  .site-nav { display: none; position: absolute; top: 100%; inset-inline: 0; z-index: 6; padding: 8px max(22px,calc((100% - 680px)/2)) 12px; background: var(--masthead); border-bottom: 1px solid var(--rule); box-shadow: var(--shadow) }
+  .site-nav.is-open { display: grid; gap: 0 }
+  .site-nav a { min-height: 44px; padding-inline: 8px }
+  .site-nav a + a { border-top: 1px solid var(--rule) }
+}
 @media (max-width: 800px) {
   :root { --sticky: 170px }
   .shell { width: min(680px, 100% - 32px) }
-  .top .shell { height: 58px; gap: 8px }
-  .brand { font-size: 17px; gap: 5px }
-  .brand svg { width: 27px }
-  .views { font-size: 13px; gap: 1px }
-  .views > * { padding-inline: 9px; gap: 4px }
-  #theme { margin: 0; padding-inline: 5px }
+  .sitebar { width: calc(100% - 36px); height: 58px; gap: 9px }
+  .site-tools { padding-left: 8px; gap: 2px }
+  .views { font-size: 13px; gap: 16px; margin-bottom: 9px }
   #guide-mobile { display: block }
   .intro { display: block; padding: 20px 0 8px }
   h1 { font-size: 26px }
@@ -232,9 +259,9 @@ tr:last-child td { border-bottom: none }
 }
 @media (max-width: 580px) {
   .shell { width: calc(100% - 26px) }
-  .views svg,.wide { display: none }
-  .brand .home-label { font-size: 14px }
-  .views > * { padding: 0 8px; min-height: 34px }
+  .site-search > span { display: none }
+  .site-search { background: transparent; justify-content: center; min-width: 36px; padding: 0 }
+  .site-search svg { width: 18px; height: 18px }
   .toolbar { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .find { grid-column: 1 / -1 }
   .toolbar select { padding-inline: 10px; font-size: 13px }
@@ -262,40 +289,56 @@ tr:last-child td { border-bottom: none }
 }
 @media (max-width: 374px) {
   .shell { width: calc(100% - 20px) }
-  .top .shell { gap: 2px }
-  .views > * { padding-inline: 6px }
+  .sitebar { width: calc(100% - 26px); gap: 6px }
+  .views { gap: 12px }
   .stage { font-size: 12px }
   .stage .mobile { letter-spacing: -.4px }
-  .brand { font-size: 16px }
-  .brand svg { width: 24px }
 }
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="shell row">
-    <a class="brand row" href="https://minmie998.github.io/HomeGuard/" aria-label="返回 HomeGuard 首页" title="返回 HomeGuard 首页">
-      <svg viewBox="0 0 36 40" aria-hidden="true">
-        <path fill="#006c62" d="M18 1 34 7v11c0 10-7 16-16 21C9 34 2 28 2 18V7Z"/>
-        <path stroke="white" stroke-width="2.3" d="m9 18 9-8 9 8m-15-2v10h4v-6h4v6h4V16"/>
-      </svg><span class="home-label">返回<span class="wide"> HomeGuard </span>首页</span>
-    </a>
-    <nav class="views row" aria-label="阅读视图">
-      <a href="#chat" data-act="home" id="tab-chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span><span class="wide">任务</span>阅读</span></a>
-      <button data-act="play" id="tab-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z"/></svg><span><span class="wide">逐条</span>回放</span></button>
-      <a href="#tech" data-act="tech" id="tab-tech"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5Zm0 5 10 5 10-5M2 17l10 5 10-5"/></svg><span>架构<span class="wide">资料</span></span></a>
-    </nav>
-    <button id="theme" aria-label="切换深浅色" title="切换深浅色" data-act="theme">
-      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14a9 9 0 0 1-10-11 9.3 9.3 0 1 0 10 11Z"/></svg>
-      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>
+  <div class="sitebar row">
+    <a class="brand" href="https://minmie998.github.io/HomeGuard/" aria-label="返回 HomeGuard 首页" title="返回 HomeGuard 首页">HomeGuard</a>
+    <button class="site-search" type="button" data-act="search" aria-label="搜索对话" aria-keyshortcuts="/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 6 6"/></svg>
+      <span>搜索对话</span><kbd>/</kbd>
     </button>
+    <nav class="site-nav" id="site-nav" aria-label="项目导航">
+      <a href="https://minmie998.github.io/HomeGuard/start.html">项目总览</a>
+      <a href="https://minmie998.github.io/HomeGuard/journey.html">开发过程</a>
+      <a href="https://minmie998.github.io/HomeGuard/desktop.html">上位机架构</a>
+      <a href="#chat" data-act="home" aria-current="page">原始对话档案</a>
+      <a href="https://minmie998.github.io/HomeGuard/journal.html">开发手记</a>
+      <a href="https://minmie998.github.io/HomeGuard/protocol.html">协议实验室</a>
+      <a href="https://minmie998.github.io/HomeGuard/downloads.html">获取软件</a>
+    </nav>
+    <div class="site-tools row">
+      <button id="theme" type="button" role="switch" aria-checked="false" aria-label="深色主题" title="切换深浅色" data-act="theme">
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14a9 9 0 0 1-10-11 9.3 9.3 0 1 0 10 11Z"/></svg>
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>
+      </button>
+      <a class="github" href="https://github.com/MinMie998/HomeGuard" aria-label="HomeGuard GitHub 仓库" title="GitHub">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.8-1.33-3.8-1.33-.51-1.3-1.25-1.64-1.25-1.64-1.02-.7.08-.69.08-.69 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.62 1.22 3.26.93.1-.73.4-1.22.71-1.5-2.5-.28-5.13-1.25-5.13-5.56 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.09 1.16a10.73 10.73 0 0 1 5.62 0c2.14-1.46 3.08-1.16 3.08-1.16.62 1.55.23 2.7.12 2.98.72.79 1.16 1.8 1.16 3.02 0 4.32-2.64 5.28-5.15 5.55.4.35.76 1.04.76 2.09v3.1c0 .3.2.64.78.53A11.25 11.25 0 0 0 12 .75Z"/></svg>
+      </a>
+      <button id="site-menu-toggle" type="button" data-act="menu" aria-label="打开项目导航" aria-expanded="false" aria-controls="site-nav">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+    </div>
   </div>
 </header>
-<div class="shell" id="reader">
+<section class="shell" aria-labelledby="archive-title">
   <div class="intro">
-    <div><h1>开发历程</h1><p id="stats" class="small"></p></div>
+    <div><h1 id="archive-title">开发历程</h1><p id="stats" class="small"></p></div>
     <button class="latest" id="latest" data-act="latest"></button>
   </div>
+    <nav class="views row" aria-label="阅读视图">
+      <a href="#chat" data-act="home" id="tab-chat">任务阅读</a>
+      <button data-act="play" id="tab-play">逐条回放</button>
+      <a href="#tech" data-act="tech" id="tab-tech">架构资料</a>
+    </nav>
+</section>
+<div class="shell" id="reader">
   <div class="layout">
     <aside class="rail" aria-label="阶段导航">
       <div class="rail-head row split small"><span>阶段索引</span><span id="count-unit">任务数</span></div>
@@ -323,7 +366,7 @@ tr:last-child td { border-bottom: none }
 </div>
 <section class="shell" id="tech-pane" hidden>
   <button class="link" data-act="back">← 返回阅读</button>
-  <h1>架构资料</h1>
+  <h2>架构资料</h2>
   <p>以下保留原页面的技术说明，描述的是编写时的设计。各版本的实现和实测情况请查阅对应的原始消息。</p>
 <section class="tmod" id="tsec-1">
           <div class="tmod-head"><span class="tmod-num">模块 1</span><h3 class="tmod-title">全系统架构与通信总线</h3></div>
@@ -388,6 +431,36 @@ tr:last-child td { border-bottom: none }
 (() => {
   'use strict'
   const $ = id => document.getElementById(id)
+  const appearanceKey = 'vitepress-theme-appearance'
+  const darkSystem = matchMedia('(prefers-color-scheme: dark)')
+  const narrowSite = matchMedia('(max-width: 950px)')
+  let appearance = 'auto'
+  try { appearance = localStorage.getItem(appearanceKey) || 'auto' } catch {}
+  function updateAppearance() {
+    const dark = appearance === 'dark' || (appearance === 'auto' && darkSystem.matches)
+    document.documentElement.classList.toggle('dark', dark)
+    $('theme').setAttribute('aria-checked', dark)
+  }
+  updateAppearance()
+  darkSystem.addEventListener('change', updateAppearance)
+  window.addEventListener('storage', e => {
+    if (e.key !== appearanceKey) return
+    appearance = e.newValue || 'auto'
+    updateAppearance()
+  })
+  function toggleTheme() {
+    appearance = document.documentElement.classList.contains('dark') ? 'light' : 'dark'
+    try { localStorage.setItem(appearanceKey, appearance) } catch {}
+    updateAppearance()
+  }
+  function siteMenu(open, moveFocus = false) {
+    $('site-nav').classList.toggle('is-open', open)
+    const button = $('site-menu-toggle')
+    button.setAttribute('aria-expanded', open)
+    button.setAttribute('aria-label', open ? '关闭项目导航' : '打开项目导航')
+    if (moveFocus) (open ? $('site-nav').querySelector('a') : button).focus()
+  }
+  narrowSite.addEventListener('change', () => siteMenu(false))
   const { phases, messages, tasks, images } = JSON.parse($('history-data').textContent)
   const phaseName = p => p.name.replace(/^阶段\s*\d+\s*·\s*/, '')
   const serial = n => String(n).padStart(3, '0')
@@ -788,13 +861,23 @@ tr:last-child td { border-bottom: none }
       $('lightbox').close()
       return
     }
+    if (!$('site-nav').contains(e.target) && !$('site-menu-toggle').contains(e.target)) siteMenu(false)
     const el = e.target.closest('[data-act]')
     if (!el || el.disabled || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
     e.preventDefault()
     const n = Number(el.dataset.n)
     switch (el.dataset.act) {
-      case 'theme': document.documentElement.classList.toggle('dark'); break
-      case 'home': navigate(initial()); break
+      case 'theme': toggleTheme(); break
+      case 'menu': siteMenu(el.getAttribute('aria-expanded') !== 'true', true); break
+      case 'search':
+        if (state.mode !== 'list') navigate({ ...state, mode: 'list' })
+        $('chat-search').focus()
+        $('chat-search').select()
+        break
+      case 'home':
+        if ($('site-menu-toggle').getAttribute('aria-expanded') === 'true') siteMenu(false, true)
+        navigate(initial())
+        break
       case 'tech': navigate({ mode: 'tech' }); break
       case 'back': backOne(); break
       case 'phase':
@@ -845,6 +928,11 @@ tr:last-child td { border-bottom: none }
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop() })
   document.addEventListener('keydown', e => {
     if (e.isComposing || $('lightbox').open || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.key === 'Escape' && $('site-menu-toggle').getAttribute('aria-expanded') === 'true') {
+      e.preventDefault()
+      siteMenu(false, true)
+      return
+    }
     if (e.key === '/' && state.mode !== 'tech' && e.target !== $('chat-search')) {
       e.preventDefault()
       $('chat-search').focus()
