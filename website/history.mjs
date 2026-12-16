@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { historyTasks } from './history-notes.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const read = (f) => readFileSync(resolve(root, f), 'utf8')
@@ -30,6 +31,7 @@ export function historyPage(outDir) {
   const payload = {
     phases: raw.phases,
     messages: raw.messages,
+    tasks: historyTasks(raw.messages),
     images: imgMap
   }
   return read('history-template.html').replace(

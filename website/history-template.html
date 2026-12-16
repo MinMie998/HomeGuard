@@ -1,653 +1,328 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>HomeGuard · 原始对话档案</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>开发历程 · HomeGuard</title>
 <style>
-:root{
-  --bg:#f1f5f9;
-  --surface:#ffffff;
-  --surface-2:#f8fafc;
-  --ink:#0f172a;
-  --ink-2:#334155;
-  --muted:#64748b;
-  --line:#e2e8f0;
-  --line-strong:#cbd5e1;
-  --primary:#4f46e5;
-  --primary-soft:#eef2ff;
-  --user-bg:linear-gradient(135deg,#4f46e5 0%,#4338ca 100%);
-  --codex:#059669;
-  --codex-soft:#ecfdf5;
-  --codex-line:#a7f3d0;
-  --ag:#4f46e5;
-  --ag-soft:#eef2ff;
-  --ag-line:#c7d2fe;
-  --amber:#d97706;
-  --amber-soft:#fffbeb;
-  --amber-line:#fde68a;
-  --shadow:0 4px 16px rgba(15,23,42,.06);
-  color-scheme:light;
+:root {
+  color-scheme: light;
+  --bg: #f5f7f8;
+  --paper: #fff;
+  --soft: #f3f6f7;
+  --ink: #182b36;
+  --text: #354955;
+  --quiet: #586c78;
+  --rule: #dce4e7;
+  --accent: #006c62;
+  --tint: #e0f3ee;
+  --mark: #ffdf89;
+  --warn: #985410;
+  --shadow: 0 2px 4px rgb(29 55 69 / .035);
+  --sticky: 74px;
 }
-html[data-theme="dark"]{
-  --bg:#0b1120;
-  --surface:#131c2e;
-  --surface-2:#1a253b;
-  --ink:#f1f5f9;
-  --ink-2:#cbd5e1;
-  --muted:#94a3b8;
-  --line:#23314d;
-  --line-strong:#334669;
-  --primary:#818cf8;
-  --primary-soft:rgba(99,102,241,.18);
-  --user-bg:linear-gradient(135deg,#4f46e5 0%,#3730a3 100%);
-  --codex:#34d399;
-  --codex-soft:rgba(16,185,129,.16);
-  --codex-line:rgba(52,211,153,.35);
-  --ag:#818cf8;
-  --ag-soft:rgba(99,102,241,.18);
-  --ag-line:rgba(129,140,248,.36);
-  --amber:#fbbf24;
-  --amber-soft:rgba(245,158,11,.15);
-  --amber-line:rgba(251,191,36,.35);
-  --shadow:0 8px 24px rgba(0,0,0,.32);
-  color-scheme:dark;
+:root.dark {
+  color-scheme: dark;
+  --bg: #121b21;
+  --paper: #1b272f;
+  --soft: #23333e;
+  --ink: #eef5fa;
+  --text: #d4e0e6;
+  --quiet: #acbfc9;
+  --rule: #344650;
+  --accent: #70e1cc;
+  --tint: #183e3c;
+  --warn: #f4bb75;
+  --shadow: none;
 }
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
-body{
-  font:14.5px/1.64 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-  background:var(--bg);
-  color:var(--ink);
-  overflow:hidden;
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
 }
-a{color:var(--primary);text-decoration:none}
-a:hover{text-decoration:underline}
-code{
-  font:500 12.5px/1.4 Consolas,Monaco,monospace;
-  background:var(--surface-2);
-  border:1px solid var(--line);
-  border-radius:5px;
-  padding:1px 5px;
-  word-break:break-word;
+h1,h2,h3,h4,p,dl,dd,pre { margin: 0 }
+h1,h2,h3,h4,strong,b { color: var(--ink); line-height: 1.45 }
+button,input,select,a { color: inherit; font: inherit; min-width: 0 }
+button,select,summary,a { cursor: pointer; touch-action: manipulation }
+button,a { border: 0; background: transparent; padding: 0; text-decoration: none }
+button:disabled { opacity: .45; cursor: default }
+button:not(:disabled):hover,a:hover,summary:hover { color: var(--accent) }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+button,select { min-height: 36px }
+select {
+  max-width: 100%;
+  background: var(--paper);
+  color: var(--text);
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  padding: 0 10px;
+  font-size: 14px;
 }
-button,input{font:inherit}
-.app{display:flex;flex-direction:column;height:100vh;height:100dvh;width:100%}
-.topbar{
-  flex-shrink:0;
-  background:var(--surface);
-  border-bottom:1px solid var(--line);
-  padding:9px 14px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-  z-index:30;
+svg { vertical-align: middle; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+.shell { width: min(1160px, 100% - 72px); margin-inline: auto }
+.row { display: flex; align-items: center; gap: 10px }
+.split { justify-content: space-between }
+.wrap { flex-wrap: wrap }
+.small { color: var(--quiet); font-size: 13px; font-variant-numeric: tabular-nums }
+.top { background: var(--paper); border-bottom: 1px solid var(--rule) }
+.top .shell { height: 68px }
+.brand { font-size: 20px; font-weight: 730; letter-spacing: -.6px; color: var(--ink) }
+.brand svg { width: 34px; height: 38px; stroke: none }
+.views { gap: 4px; margin-left: auto; font-size: 14px; font-weight: 520 }
+.views > * { padding: 0 15px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 9px; min-height: 38px }
+.views [aria-current=page] { color: var(--accent); background: var(--tint); font-weight: 650 }
+#theme { padding: 0 7px; margin-left: 10px; color: var(--quiet) }
+.dark .moon, :root:not(.dark) .sun { display: none }
+.intro { display: grid; grid-template-columns: 240px minmax(0,1fr); align-items: end; gap: 46px; padding: 34px 0 22px }
+h1 { font-size: 30px; letter-spacing: .02em }
+#stats { margin-top: 4px; font-size: 14px }
+#stats b { font-weight: 640; margin-right: 3px }
+.latest { text-align: left; font-size: 14px; line-height: 1.7; display: flex; align-items: baseline; gap: 14px; padding: 12px 0 }
+.latest span:first-child { color: var(--warn); flex: none; font-weight: 600 }
+.latest span:first-child::before { display: inline-block; content: ""; background: currentColor; width: 7px; height: 7px; border-radius: 50%; margin: 0 8px 2px 0 }
+.latest small { flex: none; font-size: 13px; color: var(--accent); font-weight: 550 }
+.layout { display: grid; grid-template-columns: 240px minmax(0,1fr); align-items: start; gap: 46px; padding-bottom: 80px }
+.rail { position: sticky; top: 18px; max-height: calc(100dvh - 36px); overflow-y: auto; scrollbar-width: thin }
+.rail-head { padding: 8px 12px 12px; font-weight: 600 }
+#phase-nav { display: grid; gap: 4px }
+.stage { width: 100%; display: grid; grid-template-columns: 26px minmax(0,1fr) auto; align-items: baseline; gap: 9px; font-size: 14px; text-align: left; padding: 12px; border-radius: 10px; line-height: 1.55 }
+.stage[aria-pressed=true] { color: var(--accent); background: var(--tint); font-weight: 650 }
+.stage:not([aria-pressed=true]):hover { background: var(--paper) }
+.stage .num,.group-num { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: .02em }
+.stage .num svg { vertical-align: -4px }
+.stage .total { color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums }
+.stage .mobile { display: none }
+#guide-mobile { display: none }
+.guide { margin: 16px 12px; padding: 16px 0; border-top: 1px solid var(--rule) }
+.guide p { margin-top: 9px }
+.guide summary { font-weight: 600 }
+.pane,main { min-width: 0 }
+.toolbar { display: grid; grid-template-columns: minmax(0,1fr) 108px 130px; gap: 10px; padding: 9px 0 11px; position: sticky; top: 0; background: var(--bg); z-index: 3 }
+.find { padding: 0 12px; background: var(--paper); height: 44px; border: 1px solid var(--rule); border-radius: 10px; color: var(--quiet); box-shadow: var(--shadow) }
+.find:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--tint) }
+#chat-search { flex: 1; width: 100%; background: transparent; color: var(--ink); padding: 0; height: 100%; outline: 0; border: 0 }
+#chat-search::placeholder { color: var(--quiet) }
+#chat-search::-webkit-search-cancel-button { display: none }
+#clear { flex: none; font-size: 13px; color: var(--accent) }
+kbd { font: 14px/1.4 monospace; border: 1px solid var(--rule); padding: 0 6px; border-radius: 5px; background: var(--soft) }
+#jump { width: 100% }
+.controls { min-height: 48px; margin: 2px 0 9px; font-size: 14px; color: var(--quiet); gap: 6px 14px }
+.controls > strong { font-size: 16px }
+.link { color: var(--accent); font-size: 14px; font-weight: 580; display: inline-flex; gap: 6px; align-items: center; justify-content: center }
+.link:hover { text-decoration: underline; text-underline-offset: 4px }
+.btn { background: var(--paper); border-radius: 8px; padding: 5px 13px; border: 1px solid var(--rule); font-size: 14px }
+.btn.primary,.btn.primary:hover { color: #fff; background: #006c62; border-color: #006c62 }
+.btn.primary:hover { background: #005850 }
+.group { margin: 27px 0 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px }
+.group:first-child { margin-top: 9px }
+.group h2 { font-size: 17px; font-weight: 640; flex: 1 1 325px }
+.group-num { font-size: 14px }
+.group p { width: 100%; margin-left: 0 }
+.card { padding: 20px 24px 12px; background: var(--paper); border: 1px solid var(--rule); border-radius: 15px; margin-bottom: 14px; box-shadow: var(--shadow) }
+.card, .message, .hit, .group, mark { scroll-margin-top: var(--sticky) }
+.card h3 { font-size: 19px; font-weight: 650 }
+.card-head { flex-wrap: wrap; gap: 4px 10px; margin-bottom: 13px }
+.card-head > .small { white-space: nowrap }
+.brief { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 6px 16px }
+.brief dt { font-size: 13px; line-height: 1.95; color: var(--quiet); font-weight: 550 }
+.brief dt:last-of-type { color: var(--accent); font-weight: 650 }
+.source { margin-top: 14px; padding-top: 7px; border-top: 1px solid var(--rule); gap: 4px 15px }
+.refs { gap: 2px }
+.ref { color: var(--quiet); padding: 0 5px; font-size: 13px; font-variant-numeric: tabular-nums; border-radius: 5px }
+.ref:hover { background: var(--tint) }
+.source .link { margin-left: auto }
+.source .link svg { width: 16px }
+.paging { justify-content: center; gap: 17px; margin-top: 22px; font-size: 14px }
+.paging select { font-variant-numeric: tabular-nums }
+.hit { padding-block: 14px }
+.hit .link { flex: none }
+.hit p { margin: 6px 0 1px; white-space: pre-wrap }
+.hit .small { font-size: 13px }
+.hit strong { font-size: 15px }
+mark { background: var(--mark); border-radius: 3px; color: #362604 }
+.empty { padding: 54px 16px; text-align: center }
+.empty p { margin: 7px 0 15px }
+.detail-title { font-size: 23px; margin: 5px 0 7px }
+.context { margin: 8px 0 15px; gap: 10px; font-size: 14px }
+.message { padding: 20px 24px }
+.message > header { margin-bottom: 12px; gap: 4px 12px; font-size: 13px; color: var(--quiet) }
+.message .author { color: var(--accent); font-weight: 650; font-size: 14px }
+.message.user { background: color-mix(in srgb, var(--tint) 38%, var(--paper)) }
+.message.user .author { color: var(--ink) }
+.message.focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--tint) }
+.message details { padding: 8px 12px; border-radius: 9px; background: var(--soft); font-size: 14px; margin-bottom: 12px }
+.message ol { margin: 12px 0; padding-left: 21px }
+.message li+li { margin-top: 7px }
+.text { white-space: pre-wrap; line-height: 1.85; tab-size: 2 }
+.prose { line-height: 1.85 }
+.prose p+p, .prose h4, .prose pre, .tbl-wrap, .code-block { margin-top: 12px }
+.prose h4 { margin-bottom: 5px; font-size: 16px }
+.prose ul { padding-left: 1.5em; margin-block: 10px }
+code,pre,.code-block { font-family: "Cascadia Mono", Consolas, monospace; font-size: .93em; background: var(--soft); border-radius: 5px }
+code { padding: 2px 4px }
+pre,.code-block { padding: 14px; white-space: pre-wrap; line-height: 1.65 }
+.tbl-wrap { width: 100%; overflow-x: auto; margin-bottom: 10px; border-radius: 8px; border: 1px solid var(--rule) }
+table { font-size: 14px; text-align: left; border-collapse: collapse; width: 100% }
+th,td { padding: 8px 10px; vertical-align: top; border-bottom: 1px solid var(--rule); min-width: 6em }
+th { background: var(--soft) }
+tr:last-child td { border-bottom: none }
+.attachment { margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 10px }
+.attachment img { display: block; max-width: 100%; height: auto; max-height: 240px; object-fit: contain; border-radius: 8px; background: var(--soft) }
+.attachment button { cursor: zoom-in; max-width: 100% }
+#lightbox { padding: 10px; border: none; max-width: 96vw; max-height: 96dvh; background: var(--paper); border-radius: 12px; color: var(--ink) }
+#lightbox::backdrop { background: rgb(9 19 27 / .83) }
+#lightbox img { display: block; margin: 0 auto; max-height: 80dvh; max-width: 90vw; object-fit: contain }
+#lightbox .row { padding: 0 6px 8px 10px }
+.player { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px; margin: 14px 0; background: var(--soft); border: 1px solid var(--rule); border-radius: 12px }
+.player input { accent-color: var(--accent); flex: 1 1 140px }
+#tech-pane { margin: 30px auto 70px }
+#tech-pane h1 { margin-bottom: 8px }
+.tmod { background: var(--paper); padding: 24px; border: 1px solid var(--rule); border-radius: 14px; margin-top: 20px }
+.tmod-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px }
+.tmod-num { color: var(--accent); font-weight: 600; font-size: 14px }
+.tmod-title { font-size: 19px }
+.tmod .code-block { white-space: pre; overflow: auto }
+@media (max-width: 1040px) {
+  .shell { width: calc(100% - 44px) }
+  .intro,.layout { grid-template-columns: 210px minmax(0,1fr); gap: 24px }
+  .latest { flex-wrap: wrap; gap: 5px 10px; padding: 0 }
+  .latest span:nth-child(2) { order: 1; flex-basis: 100% }
+  .stage { padding: 10px; gap: 5px }
+  .card { padding-inline: 18px }
 }
-.top-left{display:flex;align-items:center;gap:10px;min-width:0}
-.menu-btn{
-  display:none;
-  padding:5px 10px;
-  border-radius:9px;
-  border:1px solid var(--line-strong);
-  background:var(--surface-2);
-  color:var(--ink);
-  font-size:13px;
-  font-weight:650;
-  cursor:pointer;
-  white-space:nowrap;
+@media (max-width: 800px) {
+  :root { --sticky: 170px }
+  .shell { width: min(680px, 100% - 32px) }
+  .top .shell { height: 58px; gap: 8px }
+  .brand { font-size: 17px; gap: 5px }
+  .brand svg { width: 27px }
+  .views { font-size: 13px; gap: 1px }
+  .views > * { padding-inline: 9px; gap: 4px }
+  #theme { margin: 0; padding-inline: 5px }
+  #guide-mobile { display: block }
+  .intro { display: block; padding: 20px 0 8px }
+  h1 { font-size: 26px }
+  .latest { font-size: 13px; margin: 12px 0 2px; gap: 3px 10px }
+  .layout { display: block }
+  .rail { top: 0; max-height: none; overflow: visible; z-index: 4; padding-block: 7px; background: var(--bg) }
+  .rail-head, .stage .num, .stage .total, .stage .label, .rail .guide { display: none }
+  #phase-nav { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 3px; padding: 3px; border-radius: 10px; background: var(--paper); border: 1px solid var(--rule) }
+  .stage { display: block; padding: 0; text-align: center; border-radius: 7px; height: 36px; font-size: 13px }
+  .stage .mobile { display: inline }
+  .toolbar { top: 58px; gap: 7px; padding: 0 0 8px; grid-template-columns: minmax(0,1fr) 90px 105px }
+  .find { height: 42px; gap: 7px }
+  #chat-search { font-size: 16px }
+  #chat-search::placeholder { font-size: 14px }
+  kbd { display: none }
+  .group { gap: 4px 8px; margin: 22px 0 10px }
+  .group h2 { flex: 1 1 75%; font-size: 16px }
+  .card h3,.tmod-title { font-size: 18px }
+  .brief { gap: 7px 12px }
+  .message { padding: 16px }
+  .tmod { padding: 15px }
+  select { padding-inline: 5px }
 }
-.brand-wrap{min-width:0}
-.brand-title{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brand-sub{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
-.live-dot{width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block;flex-shrink:0}
-.top-acts{display:flex;align-items:center;gap:7px;flex-shrink:0;flex-wrap:wrap}
-.top-btn{
-  padding:5px 11px;
-  border-radius:999px;
-  border:1px solid var(--line-strong);
-  background:var(--surface-2);
-  color:var(--ink);
-  font-size:12.5px;
-  font-weight:650;
-  cursor:pointer;
-  white-space:nowrap;
+@media (max-width: 580px) {
+  .shell { width: calc(100% - 26px) }
+  .views svg,.wide { display: none }
+  .views > * { padding: 0 8px; min-height: 34px }
+  .toolbar { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .find { grid-column: 1 / -1 }
+  .toolbar select { padding-inline: 10px; font-size: 13px }
+  .toolbar { padding-bottom: 7px }
+  .controls { margin-top: 0; min-height: 38px; gap: 0 8px; font-size: 13px }
+  .controls > strong { font-size: 14px }
+  .controls .link,.context .link { font-size: 13px }
+  .card { border-radius: 12px; padding: 15px 14px 9px; margin-bottom: 12px }
+  .card-head { margin-bottom: 10px }
+  .brief { font-size: 14px; gap: 7px 10px }
+  .brief dt { line-height: 1.85; font-size: 13px }
+  .source { gap: 2px 8px; margin-top: 12px }
+  .refs { gap: 0 }
+  .ref { font-size: 12px; padding-inline: 4px }
+  .source .link { font-size: 13px; gap: 3px }
+  .paging { gap: 10px; flex-wrap: wrap }
+  .btn { padding: 6px 11px }
+  .message { padding-bottom: 16px }
+  .context { font-size: 13px; gap: 6px 10px }
+  .detail-title { font-size: 20px }
+  .hit .row { gap: 3px 8px }
+  .hit p { font-size: 14px }
+  .player { padding: 10px 8px; gap: 8px }
+  .player input { flex-basis: 100% }
 }
-.top-btn:hover{border-color:var(--primary);color:var(--primary);text-decoration:none}
-a.top-btn.primary-link{background:var(--primary);border-color:var(--primary);color:#fff}
-a.top-btn.primary-link:hover{color:#fff;filter:brightness(1.06)}
-
-.view-bar{
-  flex-shrink:0;
-  background:var(--surface);
-  border-bottom:1px solid var(--line);
-  padding:7px 14px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-}
-.view-tabs{
-  display:inline-flex;
-  align-items:center;
-  gap:4px;
-  padding:3px;
-  background:var(--surface-2);
-  border:1px solid var(--line);
-  border-radius:12px;
-  flex-shrink:0;
-}
-.vtab{
-  padding:5px 12px;
-  border-radius:9px;
-  border:none;
-  background:transparent;
-  color:var(--ink-2);
-  font-size:13px;
-  font-weight:700;
-  cursor:pointer;
-  white-space:nowrap;
-}
-.vtab.is-active{background:var(--primary);color:#fff;box-shadow:0 2px 8px rgba(79,70,229,.24)}
-.tech-anchors{display:flex;align-items:center;gap:6px;overflow-x:auto;min-width:0;scrollbar-width:none}
-.tech-anchors::-webkit-scrollbar{display:none}
-.tech-anchors[hidden]{display:none}
-.anchor-pill{
-  padding:4px 10px;
-  border-radius:999px;
-  border:1px solid var(--line);
-  background:var(--surface-2);
-  color:var(--ink-2);
-  font-size:12px;
-  font-weight:650;
-  cursor:pointer;
-  white-space:nowrap;
-  flex-shrink:0;
-}
-.anchor-pill:hover{border-color:var(--primary);color:var(--primary)}
-
-.workspace{flex:1;min-height:0;display:flex;position:relative}
-.sidebar{
-  width:296px;
-  flex-shrink:0;
-  background:var(--surface);
-  border-right:1px solid var(--line);
-  display:flex;
-  flex-direction:column;
-  overflow-y:auto;
-  padding:14px;
-  gap:14px;
-}
-.sidebar[hidden],.chat-pane[hidden],.top-btn[hidden],.menu-btn[hidden]{display:none}
-.side-block-title{font-size:12px;font-weight:750;color:var(--muted);letter-spacing:.3px;margin-bottom:7px}
-.meta-box{
-  background:var(--surface-2);
-  border:1px solid var(--line);
-  border-radius:12px;
-  padding:10px 11px;
-  font-size:12px;
-  color:var(--ink-2);
-  display:grid;
-  gap:5px;
-}
-.filter-pills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.fpill{
-  padding:6px 8px;
-  border-radius:10px;
-  border:1px solid var(--line);
-  background:var(--surface-2);
-  color:var(--ink-2);
-  font-size:12.5px;
-  font-weight:650;
-  cursor:pointer;
-  text-align:center;
-}
-.fpill.is-active{background:var(--primary);border-color:var(--primary);color:#fff}
-.search-box{
-  width:100%;
-  padding:8px 11px;
-  border-radius:10px;
-  border:1px solid var(--line-strong);
-  background:var(--surface-2);
-  color:var(--ink);
-  font-size:13px;
-}
-.phase-nav{display:grid;gap:6px}
-.pnav-row{
-  display:flex;
-  align-items:center;
-  gap:6px;
-  background:var(--surface-2);
-  border:1px solid var(--line);
-  border-radius:11px;
-  padding:7px 9px;
-}
-.pnav-jump{flex:1;min-width:0;background:none;border:none;text-align:left;color:var(--ink);cursor:pointer}
-.pnav-title{font-size:12.5px;font-weight:700;line-height:1.35}
-.pnav-span{font-size:11px;color:var(--muted);font-family:Consolas,monospace}
-.pnav-play{
-  flex-shrink:0;
-  padding:4px 8px;
-  border-radius:8px;
-  border:1px solid var(--line-strong);
-  background:var(--surface);
-  color:var(--primary);
-  font-size:11.5px;
-  font-weight:700;
-  cursor:pointer;
-}
-.pnav-play:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
-
-.chat-pane{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
-.chat-stream{flex:1;min-height:0;overflow-y:auto;padding:18px 20px 26px;scroll-behavior:smooth}
-.chat-inner{max-width:860px;margin:0 auto;display:grid;gap:16px}
-.arch-teaser{
-  max-width:860px;
-  margin:0 auto 14px;
-  background:linear-gradient(135deg,var(--primary-soft) 0%,var(--surface) 75%);
-  border:1px solid var(--ag-line);
-  border-radius:14px;
-  padding:11px 15px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-  flex-wrap:wrap;
-  box-shadow:var(--shadow);
-}
-.arch-teaser[hidden]{display:none}
-.arch-teaser-txt{font-size:13.2px;color:var(--ink-2);line-height:1.5}
-.arch-teaser-txt strong{color:var(--ink)}
-.arch-teaser-btn{
-  padding:6px 13px;
-  border-radius:999px;
-  border:1px solid var(--primary);
-  background:var(--primary);
-  color:#fff;
-  font-size:12.5px;
-  font-weight:700;
-  cursor:pointer;
-  white-space:nowrap;
-}
-.phase-divider{
-  display:flex;
-  align-items:center;
-  gap:10px;
-  margin:10px 0 2px;
-  color:var(--muted);
-  font-size:12.5px;
-  font-weight:750;
-}
-.phase-divider::before,.phase-divider::after{content:"";flex:1;height:1px;background:var(--line-strong)}
-.phase-pill{
-  background:var(--surface);
-  border:1px solid var(--line);
-  border-radius:999px;
-  padding:4px 12px;
-  color:var(--ink-2);
-  text-align:center;
-}
-@keyframes popIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.round-wrap{display:grid;gap:10px}
-.round-wrap.anim-pop{animation:popIn .24s ease-out}
-.msg-row{display:flex;gap:10px;align-items:flex-start}
-.msg-row.is-user{justify-content:flex-end}
-.msg-col-user{max-width:82%;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
-.msg-meta-user{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
-.user-badge{background:var(--primary-soft);color:var(--primary);padding:1px 7px;border-radius:999px;font-weight:700}
-.attach-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.attach-chip{
-  background:var(--surface);
-  border:1px solid var(--line-strong);
-  color:var(--ink-2);
-  border-radius:8px;
-  padding:2px 8px;
-  font-size:11.5px;
-  font-weight:600;
-}
-.bubble-user{
-  background:var(--user-bg);
-  color:#fff;
-  padding:10px 14px;
-  border-radius:16px 4px 16px 16px;
-  font-size:14px;
-  line-height:1.6;
-  box-shadow:0 4px 12px rgba(79,70,229,.22);
-  word-break:break-word;
-}
-.bubble-user code{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28);color:#fff}
-.avatar{
-  width:32px;
-  height:32px;
-  border-radius:11px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-weight:800;
-  font-size:14px;
-  flex-shrink:0;
-  margin-top:2px;
-}
-.avatar.is-codex{background:var(--codex-soft);color:var(--codex);border:1px solid var(--codex-line)}
-.avatar.is-ag{background:var(--ag-soft);color:var(--ag);border:1px solid var(--ag-line)}
-.msg-col-ai{flex:1;min-width:0;max-width:90%;display:flex;flex-direction:column;gap:4px}
-.msg-meta-ai{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px}
-.tag-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:750}
-.tag-pill.is-codex{background:var(--codex-soft);color:var(--codex);border:1px solid var(--codex-line)}
-.tag-pill.is-ag{background:var(--ag-soft);color:var(--ag);border:1px solid var(--ag-line)}
-.tag-pill.is-key{background:var(--amber-soft);color:var(--amber);border:1px solid var(--amber-line)}
-.round-id{font:700 11.5px/1 Consolas,monospace;color:var(--muted)}
-.round-title{font-weight:750;color:var(--ink);font-size:13px}
-.bubble-ai{
-  background:var(--surface);
-  border:1px solid var(--line);
-  border-radius:4px 16px 16px 16px;
-  padding:13px 16px;
-  box-shadow:var(--shadow);
-  display:grid;
-  gap:10px;
-}
-.msg-body{font-size:13.8px;color:var(--ink);line-height:1.68;word-break:break-word}
-.msg-body.is-clamped{max-height:300px;overflow:hidden;position:relative}
-.msg-body.is-clamped::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(to bottom,transparent,var(--surface));pointer-events:none}
-.msg-body h3,.msg-body h4{font-size:14px;font-weight:800;margin:8px 0 4px;color:var(--ink)}
-.msg-body p{margin:4px 0}
-.msg-body ul,.msg-body ol{padding-left:20px;margin:4px 0}
-.msg-body li{margin:2px 0}
-.msg-body pre{background:#0f172a;color:#e2e8f0;padding:10px 12px;border-radius:9px;overflow-x:auto;font:500 12px/1.55 Consolas,Monaco,monospace;margin:6px 0}
-.msg-body pre code{background:none;border:none;color:inherit;padding:0}
-.expand-btn{justify-self:start;padding:4px 11px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface-2);color:var(--primary);font-size:12px;font-weight:700;cursor:pointer}
-.expand-btn:hover{border-color:var(--primary)}
-.art-box{margin-top:10px;padding:9px 11px;border:1px dashed var(--line-strong);border-radius:10px;background:var(--surface-2)}
-.art-title{font-size:12px;font-weight:800;color:var(--primary);margin-bottom:6px}
-.art-list{display:flex;flex-wrap:wrap;gap:6px}
-.art-chip{display:inline-flex;gap:6px;align-items:baseline;padding:3px 9px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);font-size:12px;text-decoration:none;color:inherit}
-.art-chip b{font-weight:700}
-.art-chip code{font-size:11px;opacity:.75}
-a.art-chip:hover{border-color:var(--primary)}
-.art-ref{border-bottom:1px dotted var(--primary);font-weight:600}
-.sum-box{margin-top:10px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2)}
-.sum-title{font-size:12px;font-weight:800;color:var(--muted,#667);margin:0 0 4px}
-.sum-box ol,.sum-box ul{margin:0 0 8px;padding-left:20px;font-size:13px;line-height:1.6}
-.sum-box ul{margin-bottom:0}
-.sum-res{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(34,160,107,.1)}
-.sum-res .sum-title{color:#1c8a5c}
-.prog-box{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--ink-2)}
-.prog-box summary{cursor:pointer;padding:6px 10px;font-weight:650;list-style:none}
-.prog-box summary::-webkit-details-marker{display:none}
-.prog-list{padding:4px 12px 10px 24px;display:grid;gap:6px}
-.user-tool-tag{font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid var(--line-strong);color:var(--muted)}
-.round-wrap.is-key .bubble-ai{border-color:var(--amber-line)}
-.reply-lead{font-size:14px;color:var(--ink);line-height:1.62}
-.action-box{background:var(--surface-2);border:1px solid var(--line);border-radius:11px;overflow:hidden}
-.action-box summary{cursor:pointer;padding:7px 11px;font-size:12.5px;font-weight:700;color:var(--ink-2);list-style:none}
-.action-box summary::-webkit-details-marker{display:none}
-.action-list{padding:2px 12px 10px 28px;display:grid;gap:5px;font-size:13.2px;color:var(--ink-2)}
-.artifact-box{background:var(--codex-soft);border:1px solid var(--codex-line);border-radius:11px;padding:9px 12px}
-.msg-ai.is-ag .artifact-box{background:var(--ag-soft);border-color:var(--ag-line)}
-.art-head{font-size:12px;font-weight:750;color:var(--codex);margin-bottom:5px}
-.msg-ai.is-ag .art-head{color:var(--ag)}
-.art-list{padding-left:18px;display:grid;gap:4px;font-size:13.2px;color:var(--ink)}
-.extra-box{background:var(--surface-2);border:1px solid var(--line-strong);border-radius:11px;padding:9px 12px;display:grid;gap:6px}
-.extra-title{font-size:12px;font-weight:750;color:var(--ink)}
-.extra-grid{display:grid;gap:5px}
-.extra-row{display:flex;gap:8px;flex-wrap:wrap;font-size:12.6px;color:var(--ink-2);border-top:1px dashed var(--line);padding-top:5px}
-.extra-row:first-child{border-top:none;padding-top:0}
-.extra-k{font-weight:700;color:var(--ink);min-width:140px}
-.extra-v{flex:1;min-width:180px}
-.pics-row{display:flex;flex-wrap:wrap;gap:8px}
-.pics-row img{max-height:168px;max-width:100%;border-radius:9px;border:1px solid var(--line-strong);cursor:zoom-in;object-fit:contain;background:var(--surface-2)}
-
-.finale-banner{
-  max-width:860px;
-  margin:14px auto 0;
-  background:linear-gradient(135deg,var(--codex-soft) 0%,var(--primary-soft) 100%);
-  border:1px solid var(--codex-line);
-  border-radius:16px;
-  padding:16px 18px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  flex-wrap:wrap;
-}
-.finale-banner[hidden]{display:none}
-.finale-title{font-size:15.5px;font-weight:800;color:var(--ink);margin-bottom:3px}
-.finale-sub{font-size:13px;color:var(--ink-2)}
-.finale-links{display:flex;gap:8px;flex-wrap:wrap}
-.flink-btn{display:inline-flex;align-items:center;padding:7px 13px;border-radius:10px;font-size:13px;font-weight:700;background:var(--primary);color:#fff;border:none;cursor:pointer}
-.flink-btn.soft{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong)}
-.flink-btn:hover{text-decoration:none;opacity:.92}
-
-.typing-row{max-width:860px;margin:10px auto 0;display:flex;align-items:center;gap:10px;padding:4px 0}
-.typing-row[hidden]{display:none}
-.typing-bubble{background:var(--surface);border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:9px 14px;font-size:13px;color:var(--muted);display:inline-flex;align-items:center;gap:8px;box-shadow:var(--shadow)}
-.dots i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--primary);margin:0 1.5px;animation:blink 1.2s infinite ease-in-out}
-.dots i:nth-child(2){animation-delay:.2s}
-.dots i:nth-child(3){animation-delay:.4s}
-@keyframes blink{0%,80%,100%{opacity:.25;transform:scale(.85)}40%{opacity:1;transform:scale(1)}}
-.empty-box{max-width:860px;margin:0 auto;text-align:center;padding:28px 16px;background:var(--surface);border:1px dashed var(--line-strong);border-radius:14px;color:var(--muted)}
-.empty-box[hidden]{display:none}
-.load-more-wrap{max-width:860px;margin:14px auto 0;text-align:center}
-.load-more-wrap[hidden]{display:none}
-.load-more-btn{padding:8px 20px;border-radius:999px;border:1px solid var(--primary);background:var(--surface);color:var(--primary);font-size:13px;font-weight:700;cursor:pointer}
-.load-more-btn:hover{background:var(--primary);color:#fff}
-
-.replay-dock{flex-shrink:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px}
-.dock-in{max-width:860px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.dock-btns{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.dbtn{padding:7px 13px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface-2);color:var(--ink);font-size:13px;font-weight:650;cursor:pointer}
-.dbtn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
-.dbtn:disabled{opacity:.45;cursor:not-allowed}
-.dock-status{font-size:12.5px;color:var(--muted)}
-
-.tech-pane{flex:1;min-width:0;min-height:0;overflow-y:auto;background:var(--bg);padding:20px 20px 42px;scroll-behavior:smooth}
-.tech-pane[hidden]{display:none}
-.tech-inner{max-width:1020px;margin:0 auto;display:grid;gap:18px}
-.tech-hero{
-  background:linear-gradient(135deg,var(--primary-soft) 0%,var(--surface) 60%,var(--codex-soft) 100%);
-  border:1px solid var(--line);
-  border-radius:18px;
-  padding:20px 22px;
-  box-shadow:var(--shadow);
-  display:grid;
-  gap:12px;
-}
-.tech-hero h2{font-size:20px;font-weight:850;color:var(--ink)}
-.tech-hero p{font-size:14px;color:var(--ink-2);line-height:1.65;margin-top:4px}
-.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.kpi-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
-.kpi-val{font-size:18px;font-weight:850;color:var(--primary);font-family:Consolas,Monaco,monospace}
-.kpi-lbl{font-size:12px;color:var(--muted);margin-top:2px}
-.tmod{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px 22px;box-shadow:var(--shadow);display:grid;gap:13px}
-.tmod-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.tmod-num{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:var(--primary-soft);color:var(--primary);border:1px solid var(--ag-line);font-size:12px;font-weight:800}
-.tmod-title{font-size:17.5px;font-weight:850;color:var(--ink)}
-.tmod-lead{font-size:14px;color:var(--ink-2);line-height:1.68}
-.code-block{
-  background:#0f172a;
-  color:#e2e8f0;
-  border:1px solid #1e293b;
-  border-radius:12px;
-  padding:12px 14px;
-  font:500 12.5px/1.6 Consolas,Monaco,"Courier New",monospace;
-  overflow-x:auto;
-  white-space:pre;
-}
-.tbl-wrap{overflow-x:auto}
-.ov-tbl{width:100%;border-collapse:collapse;font-size:12.8px;min-width:540px}
-.ov-tbl th,.ov-tbl td{border-bottom:1px solid var(--line);padding:8px 9px;text-align:left;vertical-align:top}
-.ov-tbl th{background:var(--surface-2);font-weight:750}
-.tech-cta{
-  background:linear-gradient(135deg,var(--primary-soft) 0%,var(--codex-soft) 100%);
-  border:1px solid var(--ag-line);
-  border-radius:16px;
-  padding:16px 20px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  flex-wrap:wrap;
-}
-.tech-cta h3{font-size:15.5px;font-weight:850;color:var(--ink)}
-.tech-cta p{font-size:13px;color:var(--ink-2);margin-top:2px}
-
-.backdrop{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:35}
-.backdrop.is-open{display:block}
-.modal-wrap{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.52);display:flex;align-items:center;justify-content:center;padding:16px}
-.modal-wrap[hidden]{display:none}
-.modal-card{width:100%;max-width:880px;max-height:86vh;background:var(--surface);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow)}
-.modal-head{padding:13px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
-.modal-head h2{font-size:16px;font-weight:800}
-.modal-body{padding:16px 18px;overflow-y:auto;display:grid;gap:12px}
-.ov-sec{font-size:15px;font-weight:800;margin-top:4px}
-.ov-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ov-stack{display:grid;gap:10px}
-.ov-card{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13.2px;color:var(--ink-2)}
-.ov-card h4{font-size:14px;color:var(--ink);margin-bottom:6px}
-.ov-card ul{padding-left:18px;display:grid;gap:4px;margin-top:6px}
-.ov-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:4px}
-.ov-role{font-size:12.5px;font-weight:700;color:var(--ink)}
-
-.lightbox{position:fixed;inset:0;z-index:60;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:18px;cursor:zoom-out}
-.lightbox[hidden]{display:none}
-.lightbox img{max-width:92vw;max-height:88vh;border-radius:12px;background:var(--surface);box-shadow:0 16px 40px rgba(0,0,0,.45)}
-
-@media (max-width:860px){
-  .topbar{flex-wrap:wrap;gap:7px}
-  .top-left{flex:1 1 100%}
-  .menu-btn{display:inline-flex}
-  .top-acts{width:100%;justify-content:flex-end}
-  .view-bar{flex-wrap:wrap;gap:7px}
-  .view-tabs{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .kpi-grid,.ov-grid{grid-template-columns:1fr}
-  .sidebar{position:fixed;left:0;top:0;bottom:0;z-index:40;transform:translateX(-105%);transition:transform .2s ease;max-width:86vw}
-  .sidebar.is-open{transform:translateX(0)}
-  .msg-col-user,.msg-col-ai{max-width:94%}
+@media (max-width: 374px) {
+  .shell { width: calc(100% - 20px) }
+  .top .shell { gap: 2px }
+  .views > * { padding-inline: 6px }
+  .stage { font-size: 12px }
+  .stage .mobile { letter-spacing: -.4px }
+  .brand { font-size: 16px }
+  .brand svg { width: 24px }
 }
 </style>
 </head>
 <body>
-<div class="app">
-  <header class="topbar">
-    <div class="top-left">
-      <button type="button" class="menu-btn" id="menu-btn">☰ 阶段与筛选</button>
-      <div class="brand-wrap">
-        <div class="brand-title">HomeGuard · 原始对话档案</div>
-        <div class="brand-sub"><span class="live-dot"></span><span>按阶段整理的开发过程见“开发过程”页面，本页用于查原始问答和时间</span></div>
+<header class="top">
+  <div class="shell row">
+    <a class="brand row" href="#chat" data-act="home" aria-label="HomeGuard 开发历程首页">
+      <svg viewBox="0 0 36 40" aria-hidden="true">
+        <path fill="#006c62" d="M18 1 34 7v11c0 10-7 16-16 21C9 34 2 28 2 18V7Z"/>
+        <path stroke="white" stroke-width="2.3" d="m9 18 9-8 9 8m-15-2v10h4v-6h4v6h4V16"/>
+      </svg>HomeGuard
+    </a>
+    <nav class="views row" aria-label="阅读视图">
+      <a href="#chat" data-act="home" id="tab-chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span><span class="wide">任务</span>阅读</span></a>
+      <button data-act="play" id="tab-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z"/></svg><span><span class="wide">逐条</span>回放</span></button>
+      <a href="#tech" data-act="tech" id="tab-tech"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5Zm0 5 10 5 10-5M2 17l10 5 10-5"/></svg><span>架构<span class="wide">资料</span></span></a>
+    </nav>
+    <button id="theme" aria-label="切换深浅色" title="切换深浅色" data-act="theme">
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14a9 9 0 0 1-10-11 9.3 9.3 0 1 0 10 11Z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>
+    </button>
+  </div>
+</header>
+<div class="shell" id="reader">
+  <div class="intro">
+    <div><h1>开发历程</h1><p id="stats" class="small"></p></div>
+    <button class="latest" id="latest" data-act="latest"></button>
+  </div>
+  <div class="layout">
+    <aside class="rail" aria-label="阶段导航">
+      <div class="rail-head row split small"><span>阶段索引</span><span id="count-unit">任务数</span></div>
+      <nav id="phase-nav" aria-label="选择阶段"></nav>
+      <div id="guide-desktop"></div>
+    </aside>
+    <div class="pane">
+      <div class="toolbar" role="search" aria-label="查找原始消息">
+        <div class="find row">
+          <button class="link" hidden id="back-top" data-act="back" aria-label="返回上一页" title="返回上一页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 6 6"/></svg>
+          <input id="chat-search" type="search" autocomplete="off" placeholder="搜索原话、过程、附件或编号" aria-label="搜索原话、过程、附件或编号" aria-keyshortcuts="/">
+          <kbd id="shortcut">/</kbd><button type="button" id="clear" data-act="clear" hidden>清空</button>
+        </div>
+        <select id="filter" aria-label="按用户或工具筛选"><option value="">全部来源</option><option value="user">用户原话</option></select>
+        <select id="jump" aria-label="跳转到任务"></select>
       </div>
-    </div>
-    <div class="top-acts">
-      <button type="button" class="top-btn" id="overview-btn">双工具分工与转折</button>
-      <button type="button" class="top-btn" id="toggle-actions-btn">展开全部长回复</button>
-      <button type="button" class="top-btn" id="theme-btn">深色模式</button>
-      <a class="top-btn" href="./journey.html">开发过程总结 ↗</a>
-      <a class="top-btn" href="./index.html">官网首页 ↗</a>
-      <a class="top-btn primary-link" href="./start.html">文档总览 ↗</a>
-    </div>
-  </header>
-
-  <div class="view-bar">
-    <div class="view-tabs" role="tablist">
-      <button type="button" class="vtab is-active" id="tab-chat" role="tab" aria-selected="true">💬 原始对话档案</button>
-      <button type="button" class="vtab" id="tab-tech" role="tab" aria-selected="false">🧩 技术栈与架构深解</button>
-    </div>
-    <div class="tech-anchors" id="tech-anchors" hidden>
-      <button type="button" class="anchor-pill" data-anchor="tsec-1">全系统架构</button>
-      <button type="button" class="anchor-pill" data-anchor="tsec-2">STM32 双目标</button>
-      <button type="button" class="anchor-pill" data-anchor="tsec-3">电脑端 3+1 上位机</button>
-      <button type="button" class="anchor-pill" data-anchor="tsec-4">ESP32 与 Android</button>
+      <main id="main" tabindex="-1">
+        <div id="controls" class="controls row split wrap"></div>
+        <div id="content"></div>
+      </main>
+      <div id="guide-mobile"></div>
     </div>
   </div>
-
-  <div class="workspace">
-    <div class="backdrop" id="backdrop"></div>
-    <aside class="sidebar" id="sidebar">
-      <div>
-        <div class="side-block-title">协作档案</div>
-        <div class="meta-box">
-          <div><strong>时间跨度：</strong><code>12-02</code> → <code>12-15</code></div>
-          <div><strong>协作工具：</strong><span class="tag-pill is-codex">Codex</span> + <span class="tag-pill is-ag">Antigravity</span></div>
-          <div>直接从真实会话日志还原，保留多气泡连发与完整回复，不做缩写概括（仅脱敏本机路径与密钥、剔除 Keil 下载报错）。</div>
-          <div><a href="https://github.com/MinMie998/HomeGuard" target="_blank" rel="noopener">GitHub 仓库 ↗</a> · <a href="./desktop.html">上位机架构 ↗</a></div>
-        </div>
-      </div>
-
-      <div>
-        <div class="side-block-title">按工具 / 类型筛选</div>
-        <div class="filter-pills" id="tool-filters">
-          <button type="button" class="fpill is-active" data-filter="all">全部对话</button>
-          <button type="button" class="fpill" data-filter="user">仅看你的原话</button>
-          <button type="button" class="fpill" data-filter="Codex">Codex</button>
-          <button type="button" class="fpill" data-filter="Antigravity">Antigravity</button>
-        </div>
-      </div>
-
-      <div>
-        <div class="side-block-title">检索原话、架构与产物</div>
-        <input type="search" class="search-box" id="chat-search" placeholder="试试：九宫格、ESP32、NFC、镜像、C#">
-      </div>
-
-      <div>
-        <div class="side-block-title">按阶段跳转或回放</div>
-        <div class="phase-nav" id="phase-nav"></div>
-      </div>
-    </aside>
-
-    <section class="chat-pane" id="chat-pane">
-      <div class="chat-stream" id="chat-stream">
-        <div class="arch-teaser" id="arch-teaser">
-          <div class="arch-teaser-txt"><strong>想先看整体架构、目录树与各上位机编译文件清单？</strong>切换到「技术栈与架构深解」一屏看清全部模块。</div>
-          <button type="button" class="arch-teaser-btn" id="teaser-tech-btn">查看架构深解 →</button>
-        </div>
-        <div class="chat-inner" id="chat-inner"></div>
-        <div class="load-more-wrap" id="load-more-wrap" hidden><button type="button" class="load-more-btn" id="load-more-btn">加载更多对话</button></div>
-        <div class="empty-box" id="empty-box" hidden>没有匹配当前筛选或关键词的会话轮次。</div>
-        <div class="typing-row" id="typing-indicator" hidden>
-          <div class="avatar is-codex" id="typing-avatar">C</div>
-          <div class="typing-bubble"><span id="typing-text">正在执行…</span><span class="dots"><i></i><i></i><i></i></span></div>
-        </div>
-        <div class="finale-banner" id="finale-banner" hidden>
-          <div>
-            <div class="finale-title">全部原汁原味双工具对话已展示完毕</div>
-            <div class="finale-sub">完整记录了从 12-02 起步建工程到 12-15 多端上位机与文档站上线的每一条真实互动。</div>
-          </div>
-          <div class="finale-links">
-            <a class="flink-btn" href="./desktop.html">查看上位机架构与编译清单</a>
-            <a class="flink-btn soft" href="./demo/index.html" target="_blank" rel="noopener">体验 Web 沙盒 ↗</a>
-          </div>
-        </div>
-      </div>
-
-      <div class="replay-dock">
-        <div class="dock-in">
-          <div class="dock-btns">
-            <button type="button" class="dbtn primary" id="btn-replay">▶ 从头回放</button>
-            <button type="button" class="dbtn" id="btn-step">下一轮</button>
-            <button type="button" class="dbtn" id="btn-speed">1× 语速</button>
-            <button type="button" class="dbtn" id="btn-show-all">显示全部</button>
-          </div>
-          <div class="dock-status" id="replay-status"></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="tech-pane" id="tech-pane" hidden>
-      <div class="tech-inner">
-        <section class="tech-hero">
-          <div>
-            <h2>HomeGuard 全栈技术栈与工程架构深解</h2>
-            <p>围绕 STM32F429I-Discovery 主控，通过 PA9 / PC12 双路串口分离 PC 调试与无线网关链路，由 Codex 与 Antigravity 协同交付的软硬件一体化安防系统。</p>
-          </div>
-          <div class="kpi-grid">
-            <div class="kpi-card"><div class="kpi-val">4 端协同</div><div class="kpi-lbl">STM32 · ESP32 · PC · Android</div></div>
-            <div class="kpi-card"><div class="kpi-val">3 + 1</div><div class="kpi-lbl">3 款电脑上位机 + 1 个共用后端</div></div>
-            <div class="kpi-card"><div class="kpi-val">v1.0.9</div><div class="kpi-lbl">Android NFC HCE + 6 线路自更新</div></div>
-            <div class="kpi-card"><div class="kpi-val">2.2 MB</div><div class="kpi-lbl">R8 裁剪签名 APK（原 18.5 MB）</div></div>
-          </div>
-        </section>
-
-        <section class="tmod" id="tsec-1">
+</div>
+<section class="shell" id="tech-pane" hidden>
+  <button class="link" data-act="back">← 返回阅读</button>
+  <h1>架构资料</h1>
+  <p>以下保留原页面的技术说明，描述的是编写时的设计。各版本的实现和实测情况请查阅对应的原始消息。</p>
+<section class="tmod" id="tsec-1">
           <div class="tmod-head"><span class="tmod-num">模块 1</span><h3 class="tmod-title">全系统架构与通信总线</h3></div>
           <p class="tmod-lead">PA9 面向电脑端（按 Keil 目标输出文本 <code>HG1</code> 或二进制 <code>v1</code>），PC12 独立面向 ESP32-S3 无线网关（固定二进制 <code>v1</code>），两端互不干扰。</p>
           <div class="code-block">STM32F429I-Discovery (HC-SR04 测距 · MPU6050 门角 · LVGL 240×320 · PB7 蜂鸣器)
@@ -675,7 +350,7 @@ a.art-chip:hover{border-color:var(--primary)}
 
         <section class="tmod" id="tsec-3">
           <div class="tmod-head"><span class="tmod-num">模块 3</span><h3 class="tmod-title">电脑端 3 款上位机 + 1 个共用后端（编译文件清单）</h3></div>
-          <p class="tmod-lead"><code>desktop/</code> 下清晰区分独立程序、零编译静态页与 TypeScript 共用工程，详细目录树见 <a href="./desktop.html">电脑端上位机架构页</a>。</p>
+          <p class="tmod-lead"><code>desktop/</code> 下清晰区分独立程序、零编译静态页与 TypeScript 共用工程。</p>
           <div class="tbl-wrap"><table class="ov-tbl">
             <thead><tr><th>组件</th><th>与后端关系</th><th>参与编译 / 运行的文件</th><th>构建方式与产物</th></tr></thead>
             <tbody>
@@ -698,666 +373,485 @@ a.art-chip:hover{border-color:var(--primary)}
             </tbody>
           </table></div>
         </section>
-
-        <section class="tech-cta">
-          <div>
-            <h3>想看这套多端架构是如何在真实对话里一步步长出来的？</h3>
-            <p>切回「21 轮完整会话回放」，按时间线重温 Codex 与 Antigravity 的每一次接力。</p>
-          </div>
-          <div class="finale-links">
-            <button type="button" class="flink-btn" id="jump-to-chat-btn">💬 回到会话回放</button>
-            <a class="flink-btn soft" href="./start.html">返回文档站</a>
-          </div>
-        </section>
-      </div>
-    </section>
-  </div>
-</div>
-
-<div class="modal-wrap" id="overview-modal" hidden>
-  <div class="modal-card" role="dialog" aria-modal="true" aria-label="双工具分工与关键转折">
-    <div class="modal-head">
-      <h2>Codex &amp; Antigravity 双工具分工与关键转折</h2>
-      <button type="button" class="top-btn" id="modal-close">关闭</button>
-    </div>
-    <div class="modal-body">
-      <div class="arch-teaser" style="margin:0">
-        <div class="arch-teaser-txt"><strong>完整架构与编译文件清单</strong>已收录在「技术栈与架构深解」全屏视图。</div>
-        <button type="button" class="arch-teaser-btn" id="modal-jump-tech">进入架构深解 →</button>
-      </div>
-      <h3 class="ov-sec">一、双工具协作分工总览</h3>
-      <div class="ov-grid">
-        <div class="ov-card">
-          <div class="ov-head"><span class="tag-pill is-codex">Codex</span><span class="ov-role">STM32 固件 · LVGL 模拟器 · ESP32 网关 · Node 后端 · 彩色终端 · C# 监视器</span></div>
-          <ul>
-            <li>从零创建 <code>HomeGuard_F429</code> Keil 工程，完成 LCD、九宫格触摸与 X 轴两点校准</li>
-            <li>接入 HC-SR04、MPU6050 门角积分、PB7 蜂鸣器安防状态机与文本/二进制双目标</li>
-            <li>搭建 Windows SDL2 LVGL 模拟器（复用背景图省 94 KB RO-data）与暖色玄关原型</li>
-            <li>实现 ESP32-S3 Captive Portal 自动弹页配网与 <code>/api/state</code> 接口</li>
-            <li>构建 <code>desktop/backend</code> 共用后端、多主题彩色终端 <code>HomeGuard.exe</code> 与单文件 C# 监视器</li>
-          </ul>
-        </div>
-        <div class="ov-card">
-          <div class="ov-head"><span class="tag-pill is-ag">Antigravity</span><span class="ov-role">Web 图形端 UI · Android NFC App 全量研发 · 文档架构体系重构</span></div>
-          <ul>
-            <li>按交接规范打造零编译原生 Web 图形端（2.5D 雷达、3D 姿态、示波器、本地沙盒与 SSE/Web Serial）</li>
-            <li>从零研发 Android App（Compose 浅铝实验室风、NFC HCE 虚拟门卡、2.5D/3D 门双视图）</li>
-            <li>搭建 GitHub Actions 自动签名 Release 与 R8 瘦身（18.5 MB → ~2.2 MB）</li>
-            <li>先后推出 <code>v1.0.8</code> 48 线程自动寻网关与 <code>v1.0.9</code> 6 线路并发测速切源下载器</li>
-            <li>重构项目总览、3+1 上位机架构/目录/编译清单与本双视图协作演进实录</li>
-          </ul>
-        </div>
-      </div>
-      <h3 class="ov-sec">二、三大关键工程转折</h3>
-      <div class="ov-stack">
-        <div class="ov-card"><h4>转折 1 · 一份 STM32 代码双目标 + 跨工具接口交接</h4><p>用 Keil 条件编译宏 <code>HOMEGUARD_BINARY_TELEMETRY</code> 同时保住文本日志和二进制高速遥测，并沉淀 <code>BACKEND_HANDOFF.md</code>，让 Codex（固件/后端）与 Antigravity（Web 前端）零摩擦对接。</p></div>
-        <div class="ov-card"><h4>转折 2 · 独立 PC12 无线链路 + Android 零改动自动寻址与多线路更新</h4><p>把 ESP32-S3 接到独立 UART5（PC12）避免与电脑串口抢口；Android 端针对真实痛点先后落地零固件改动 48 线程自动寻网关和 6 线路并发测速防卡死下载。</p></div>
-        <div class="ov-card"><h4>转折 3 · 上位机按场景分治（独立 C# / 静态 Web / 共用 Node+TUI）</h4><p>轻量现场看数用单文件 C#，图形展示用纯静态 Web，高频录制与多窗共享串口归口到同一个 <code>desktop/backend</code> TypeScript 工程，各司其职。</p></div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="lightbox" id="lightbox" hidden><img id="lightbox-img" alt="放大预览"></div>
-
+  <a class="link" href="#chat" data-act="home">返回任务摘要 →</a>
+</section>
+<dialog id="lightbox" aria-label="查看图片">
+  <div class="row split"><span id="caption" class="small"></span><button data-act="close" class="btn">关闭</button></div>
+  <img id="lightbox-img" alt="">
+</dialog>
+<noscript>请在浏览器中启用 JavaScript 阅读此离线档案。</noscript>
 <script id="history-data" type="application/json">/*DATA*/</script>
 <script>
-(function () {
-  var DATA = JSON.parse(document.getElementById('history-data').textContent);
-  var PHASES = DATA.phases;
-  var MESSAGES = DATA.messages;
-  var IMAGES = DATA.images || {};
-  var $ = function (id) { return document.getElementById(id); };
-
-  function esc(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+(() => {
+  'use strict'
+  const $ = id => document.getElementById(id)
+  const { phases, messages, tasks, images } = JSON.parse($('history-data').textContent)
+  const phaseName = p => p.name.replace(/^阶段\s*\d+\s*·\s*/, '')
+  const serial = n => String(n).padStart(3, '0')
+  const escape = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const icon = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>'
+  const slots = []
+  const byPhase = new Map(phases.map(p => [p.id, p]))
+  const phaseRows = phases.map(p => ({ ...p, rows: messages.filter(m => m.phase === p.id) }))
+  const span = (start, end) => {
+    if (!start || !end) return '时间未记录'
+    if (start === end) return start
+    return start + ' – ' + (start.slice(0, 5) === end.slice(0, 5) ? end.slice(6) : end)
   }
-  function fmtInline(s) {
-    return esc(s)
+  tasks.forEach((t, i) => {
+    t.index = i
+    t.rows = messages.slice(t.first - 1, t.last)
+    t.phase = t.rows[0].phase
+    t.span = span(t.rows[0].time, t.rows.at(-1).time)
+    t.rows.forEach(() => slots.push(t))
+  })
+  // Keep each source field separate so a match in progress or an attachment has a location.
+  const records = messages.map((m, i) => {
+    const fields = [
+      ['正文', m.text], ...(m.progress || []).map((s, j) => ['过程 ' + (j + 1), s]),
+      ...(m.files || []).map(f => ['附件', f]), ...(m.images || []).map(f => ['图片', f]),
+      ['时间', m.time], ['来源', m.tool], ['角色', m.role === 'user' ? '用户' : '助手'],
+      ['编号', m.id], ['编号', '#' + serial(i + 1)]
+    ].filter(([, s]) => s).map(([label, text]) => ({ label, text, lower: text.toLowerCase() }))
+    return { m, n: i + 1, phase: m.phase, task: slots[i], fields }
+  })
+  const latest = tasks.at(-1)
+  $('stats').innerHTML = `<b>${phases.length}</b> 个阶段 · <b>${tasks.length}</b> 项任务 · <b>${messages.length}</b> 条消息`
+  $('latest').innerHTML = `<span>最后记录</span><span>${escape(latest.result)}</span><small>查看 #${serial(latest.last)} ↗</small>`
+  $('filter').insertAdjacentHTML('beforeend', [...new Set(messages.map(m => m.tool).filter(Boolean))]
+    .map(tool => `<option value="${escape(tool)}">${escape(tool)}</option>`).join(''))
+  $('jump').innerHTML = '<option value="">跳转任务</option>' + tasks.map(t =>
+    `<option value="${t.index}">${String(t.index + 1).padStart(2, '0')} · 阶段 ${t.phase} · ${escape(t.title)}</option>`).join('')
+  const guide = `<details class="guide small"><summary>关于这份档案</summary>
+    <p>摘要根据同一阶段内连续的对话整理。点击依据编号可核对原文。结果来自当时的消息，未作独立复验。</p>
+    <p>阶段沿用原始标注，按消息顺序阅读。阶段 5 在阶段 2 后和阶段 4 后各出现一次。时间按消息显示，原记录未提供年份。</p>
+    <p>正文、过程和附件名均可检索。只有档案随附的图片可在本页打开，原文中的文件路径和网址仅作文字记录。</p>
+    <p>回放按固定间隔模拟，无法反映实际耗时或当前设备状态。</p>
+  </details>`
+  $('guide-desktop').innerHTML = $('guide-mobile').innerHTML = guide
+
+  const initial = () => ({
+    mode: 'list', q: '', filter: '', phase: 0, page: 0, task: 0, focus: 0,
+    cursor: 0, depth: 0, raw: false
+  })
+  let state = initial()
+  let matches = [], scoped = [], pageSize = 8
+  let timer = null, speed = 1, typing = false, composing = false
+  const searching = () => !!(state.q.trim() || state.filter)
+  const needle = () => state.q.trim().toLowerCase()
+  const scope = () => state.phase ? '阶段 ' + state.phase : '全部阶段'
+  const inPhase = item => !state.phase || item.phase === state.phase
+  function query() {
+    const q = needle()
+    matches = []
+    for (const r of records) {
+      if (state.filter && (state.filter === 'user' ? r.m.role !== 'user' : r.m.tool !== state.filter)) continue
+      const field = r.fields.find(f => f.lower.includes(q))
+      if (field) matches.push({ ...r, field })
+    }
+    scoped = matches.filter(inPhase)
+  }
+
+  function nav() {
+    const rows = searching() || state.mode === 'play' ? matches : tasks
+    $('count-unit').textContent = rows === tasks ? '任务数' : '消息数'
+    $('phase-nav').innerHTML = [{ id: 0, name: '全部阶段' }, ...phases].map(p => {
+      const count = p.id ? rows.filter(r => r.phase === p.id).length : rows.length
+      const num = p.id ? String(p.id).padStart(2, '0') :
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>'
+      return `<button class="stage" data-act="phase" data-n="${p.id}" aria-label="${escape(p.name)}，${count} ${rows === tasks ? '项任务' : '条消息'}" aria-pressed="${p.id === state.phase}">
+        <span class="num">${num}</span><span class="label">${escape(phaseName(p))}</span><span class="total">${count}</span>
+        <span class="mobile">${p.id ? '阶段 ' + p.id : '全部'}</span></button>`
+    }).join('')
+    $('chat-search').value = state.q
+    $('filter').value = state.filter
+    $('jump').value = ''
+    $('clear').hidden = !searching()
+    $('shortcut').hidden = searching()
+    $('back-top').hidden = !state.depth
+    for (const view of ['chat', 'play', 'tech']) {
+      const current = ['detail', 'list'].includes(state.mode) ? 'chat' : state.mode
+      const tab = $('tab-' + view)
+      if (view === current) tab.setAttribute('aria-current', 'page')
+      else tab.removeAttribute('aria-current')
+    }
+  }
+
+  function highlight(s) {
+    const value = String(s || '')
+    const q = needle()
+    if (!q) return escape(value)
+    const lower = value.toLowerCase()
+    let html = '', start = 0, at
+    while ((at = lower.indexOf(q, start)) !== -1) {
+      html += escape(value.slice(start, at)) + '<mark>' + escape(value.slice(at, at + q.length)) + '</mark>'
+      start = at + q.length
+    }
+    return html + escape(value.slice(start))
+  }
+
+  // Archive links and paths stay inert. Raw mode retains every character of Markdown.
+  function inline(s) {
+    return escape(s)
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<span class="art-ref">$1</span>');
   }
-  function plainSentences(raw) {
-    var t = String(raw || '').replace(/```[\s\S]*?```/g, ' ')
-      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '$1').replace(/\*\*/g, '');
-    var out = [], parts = t.split(/\n+/);
-    for (var i = 0; i < parts.length; i++) {
-      var seg = parts[i].replace(/^\s*(?:[-*•]|\d+[.、])\s*/, '').trim();
-      if (!seg) continue;
-      var ss = seg.match(/[^。！？!?]+[。！？!?]?/g) || [seg];
-      for (var j = 0; j < ss.length; j++) { var s = ss[j].trim(); if (s.length > 5) out.push(s); }
-    }
-    return out;
-  }
-  function clip(s, n) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
-  var RES_RE = /通过|错误|警告|测试|构建|编译|提交|推送|发布|部署|验证|组建|还需|需要上板|未验证|已生成|已完成|成功|失败|生成|输出/;
-  var ACT_RE = /^(?:我会|我先|接下来|现在|已|正在|先|继续|我将|会|对，|好)/;
-  function buildSummary(m) {
-    if (m.text.length < 140) return null;
-    var acts = [], i, s;
-    var prog = m.progress || [];
-    for (i = 0; i < prog.length && acts.length < 4; i++) {
-      var ps = plainSentences(prog[i]);
-      if (ps.length) acts.push(clip(ps[0], 80));
-    }
-    var sents = plainSentences(m.text), res = [];
-    for (i = 0; i < sents.length && res.length < 3; i++) {
-      s = sents[i];
-      if (RES_RE.test(s) && s.length >= 10 && acts.indexOf(clip(s, 80)) < 0) res.push(clip(s, 90));
-    }
-    if (!acts.length && sents.length) acts.push(clip(sents[0], 90));
-    if (!acts.length && !res.length) return null;
-    return { acts: acts, res: res };
-  }
-  function extractArtifacts(text) {
-    var seen = {}, out = [];
-    var parts = String(text || '').split(/```/);
-    for (var i = 0; i < parts.length; i += 2) {
-      var re = /\[([^\]]+)\]\(([^)\s]+)\)/g, mm;
-      while ((mm = re.exec(parts[i]))) {
-        var key = mm[1] + '|' + mm[2];
-        if (seen[key]) continue;
-        seen[key] = 1;
-        out.push({ label: mm[1], target: mm[2], url: /^https?:\/\//.test(mm[2]) });
+
+  function prose(raw) {
+    const lines = raw.split(/\r?\n/)
+    const tableRow = (line, tag) => '<tr>' + line.trim().slice(1, -1).split('|')
+      .map(cell => '<' + tag + '>' + inline(cell.trim()) + '</' + tag + '>').join('') + '</tr>'
+    const item = /^\s*[-*•]\s+/
+    const table = /^\s*\|.*\|\s*$/
+    let html = ''
+    for (let i = 0; i < lines.length;) {
+      const line = lines[i++]
+      if (/^\s*```/.test(line)) {
+        const code = []
+        while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++])
+        i++
+        html += '<pre>' + escape(code.join('\n')) + '</pre>'
+      } else if (table.test(line) && /^\s*\|[ :|-]+\|\s*$/.test(lines[i])) {
+        i++
+        html += '<div class="tbl-wrap" tabindex="0"><table><thead>' + tableRow(line, 'th') + '</thead><tbody>'
+        while (i < lines.length && table.test(lines[i])) html += tableRow(lines[i++], 'td')
+        html += '</tbody></table></div>'
+      } else if (item.test(line)) {
+        html += '<ul><li>' + inline(line.replace(item, '')) + '</li>'
+        while (i < lines.length && item.test(lines[i])) html += '<li>' + inline(lines[i++].replace(item, '')) + '</li>'
+        html += '</ul>'
+      } else if (/^#{1,6}\s/.test(line)) {
+        html += '<h4>' + inline(line.replace(/^#+\s*/, '')) + '</h4>'
+      } else if (line.trim()) {
+        html += '<p>' + inline(line) + '</p>'
       }
     }
-    return out;
+    return '<div class="prose">' + html + '</div>'
   }
-  function renderMd(raw) {
-    var parts = String(raw || '').split(/```/);
-    var html = [];
-    for (var i = 0; i < parts.length; i++) {
-      if (i % 2 === 1) {
-        var code = parts[i].replace(/^[a-zA-Z0-9_-]*\r?\n/, '');
-        html.push('<pre><code>' + esc(code) + '</code></pre>');
-      } else {
-        var lines = parts[i].split(/\r?\n/);
-        var inUl = false;
-        for (var j = 0; j < lines.length; j++) {
-          var ln = lines[j];
-          if (/^\s*[-*•]\s+/.test(ln)) {
-            if (!inUl) { html.push('<ul>'); inUl = true; }
-            html.push('<li>' + fmtInline(ln.replace(/^\s*[-*•]\s+/, '')) + '</li>');
-          } else {
-            if (inUl) { html.push('</ul>'); inUl = false; }
-            if (/^#{1,4}\s+/.test(ln)) {
-              html.push('<h4>' + fmtInline(ln.replace(/^#{1,4}\s+/, '')) + '</h4>');
-            } else if (ln.trim()) {
-              html.push('<p>' + fmtInline(ln) + '</p>');
-            }
-          }
-        }
-        if (inUl) html.push('</ul>');
+
+  function attachments(r) {
+    const names = (r.m.files || []).map(f => `<span class="small">附件记录 · ${highlight(f)}（仅有说明）</span>`)
+    const pics = (r.m.images || []).map((file, i) => {
+      if (!images[file]) return `<span>图片未收录 · ${highlight(file)}</span>`
+      return `<button data-act="image" data-n="${r.n}" data-i="${i}" aria-label="放大图片 ${escape(file)}">
+        <img loading="lazy" src="${escape(images[file])}" alt="消息 ${escape(r.m.id)} 的图片 ${escape(file)}">
+        <span class="small">${highlight(file)} · 点击放大</span></button>`
+    })
+    return names.length || pics.length ? `<div class="attachment">${names.join('')}${pics.join('')}</div>` : ''
+  }
+
+  function message(r) {
+    const { m, n } = r
+    const steps = m.progress || []
+    const open = needle() && steps.some(s => s.toLowerCase().includes(needle()))
+    const process = steps.length ? `<details ${open ? 'open' : ''}>
+      <summary>过程记录 · ${steps.length} 条</summary>
+      <ol>${steps.map(s => '<li class="text">' + highlight(s) + '</li>').join('')}</ol></details>` : ''
+    const body = state.raw || needle() ? `<div class="text">${highlight(m.text)}</div>` : prose(m.text)
+    const author = m.role === 'user' ? '用户' : '助手'
+    return `<article class="message card ${m.role === 'user' ? 'user' : ''} ${n === state.focus ? 'focus' : ''}" id="msg-${escape(m.id)}" tabindex="-1">
+      <header class="row wrap"><span class="author">${highlight(author)}</span><span>${highlight(m.tool || '工具未记录')}</span>
+        <span>${highlight(m.time || '时间未记录')}</span><span title="${escape(m.id)}">${highlight('#' + serial(n))}</span></header>
+      ${process}${m.text ? body : '<p class="small">正文未记录</p>'}${attachments(r)}</article>`
+  }
+
+  function phaseHeading(id) {
+    const p = phaseRows.find(p => p.id === id)
+    const times = span(p.rows[0].time, p.rows.at(-1).time)
+    return `<div class="group"><span class="group-num">阶段 ${id}</span><h2>${escape(phaseName(p))}</h2>
+      <span class="small">${escape(times)}</span>
+      ${id === 5 ? '<p class="small">本阶段的消息分两段出现，保留原始顺序。</p>' : ''}</div>`
+  }
+
+  function card(t) {
+    const imageCount = t.rows.reduce((total, m) => total + (m.images?.length || 0), 0)
+    return `<article class="card task" id="task-${t.index}">
+      <div class="row split card-head"><h3>${escape(t.title)}</h3><span class="small">${escape(t.span)}</span></div>
+      <dl class="brief"><dt>需求</dt><dd>${escape(t.ask)}</dd><dt>处理</dt><dd>${escape(t.work)}</dd><dt>结果</dt><dd>${escape(t.result)}</dd></dl>
+      <div class="source row wrap"><div class="refs row small">依据 ${t.refs.map(n =>
+        `<button class="ref" data-act="open" data-n="${n}" title="定位到原始消息 #${serial(n)}">#${serial(n)}</button>`).join('')}</div>
+        ${imageCount ? `<span class="small">${imageCount} 张图片</span>` : ''}
+        <button class="link" data-act="open" data-n="${t.first}">查看原始对话 · ${t.rows.length} 条 ${icon}</button>
+      </div></article>`
+  }
+
+  function hit(r) {
+    const { text, label, lower } = r.field
+    const at = lower.indexOf(needle())
+    const start = Math.max(0, at - 40)
+    const end = at + needle().length + 80
+    const excerpt = (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '')
+    return `<article class="hit card"><div class="row split wrap">
+      <strong>阶段 ${r.phase} · ${escape(r.task.title)}</strong>
+      <button data-act="open" data-n="${r.n}" class="link">查看原始对话 ${icon}</button></div>
+      <div class="small">#${serial(r.n)} · ${escape(r.m.time || '时间未记录')} · ${r.m.role === 'user' ? '用户 → ' : ''}${escape(r.m.tool || '工具未记录')} · ${label}</div>
+      <p>${highlight(excerpt)}</p></article>`
+  }
+
+  function pagination(total) {
+    const pages = Math.ceil(total / pageSize)
+    if (pages < 2) return ''
+    return `<nav class="paging row" aria-label="分页">
+      <button class="btn" data-act="page" data-n="${state.page - 1}" ${state.page === 0 ? 'disabled' : ''}>上一页</button>
+      <select aria-label="选择页码" id="pages">${Array.from({ length: pages }, (_, i) =>
+        `<option value="${i}" ${state.page === i ? 'selected' : ''}>第 ${i + 1} / ${pages} 页</option>`).join('')}</select>
+      <button class="btn" data-act="page" data-n="${state.page + 1}" ${state.page + 1 === pages ? 'disabled' : ''}>下一页</button></nav>`
+  }
+
+  const back = label => `<button class="link" data-act="back">← ${label}</button>`
+  const empty = () => `<div class="empty card"><h3>没有匹配的消息</h3>
+    <p>${scope()} · 试试其他关键词，或清空筛选。</p>
+    ${state.phase && matches.length ? `<button class="btn" data-act="phase" data-n="0">查看全部阶段的 ${matches.length} 条匹配</button>` : ''}
+    <button class="btn" data-act="clear">清空筛选</button></div>`
+
+  function list() {
+    const search = searching()
+    const items = search ? scoped : tasks.filter(inPhase)
+    pageSize = search ? 12 : 8
+    const offset = state.page * pageSize
+    const page = items.slice(offset, offset + pageSize)
+    const unit = search ? '条匹配消息' : '项任务'
+    const count = items.length > pageSize ? `，显示 ${offset + 1}–${offset + page.length}` : ''
+    $('controls').innerHTML = `${state.depth ? back('返回') : ''}
+      <span role="status">${scope()} · 共 ${items.length} ${unit}${count}</span>
+      ${search ? '<button class="link" data-act="clear">查看任务摘要</button>' :
+        '<button class="link" data-act="play">▷ 按顺序回放</button>'}`
+    let previous = null
+    $('content').innerHTML = !items.length ? empty() : page.map(item => {
+      if (search) return hit(item)
+      const heading = previous !== item.phase ? phaseHeading(item.phase) : ''
+      previous = item.phase
+      return heading + card(item)
+    }).join('') + pagination(items.length)
+  }
+
+  function formatButton() {
+    return needle() ? '<span class="small">原文已高亮</span>' :
+      `<button class="link" data-act="format">${state.raw ? '排版阅读' : '原始文本'}</button>`
+  }
+
+  function detail() {
+    const t = tasks[state.task]
+    const set = searching() ? scoped : tasks.filter(inPhase)
+    const pos = set.findIndex(row => searching() ? row.n === state.focus : row === t)
+    const unit = searching() ? '条匹配' : '项任务'
+    const label = state.fromPlay ? '回到回放' : searching() ? '返回搜索结果' : '返回任务列表'
+    const steps = pos < 0 ? '' : `<div class="row">
+      <button class="btn" data-act="neighbor" data-n="${pos - 1}" ${pos === 0 ? 'disabled' : ''}>上一${unit}</button>
+      <span class="small">${pos + 1} / ${set.length}</span>
+      <button class="btn" data-act="neighbor" data-n="${pos + 1}" ${pos + 1 === set.length ? 'disabled' : ''}>下一${unit}</button></div>`
+    $('controls').innerHTML = back(label) + steps
+    $('content').innerHTML = `<p class="small">${escape(byPhase.get(t.phase).name)}</p>
+      <h2 class="detail-title">${escape(t.title)}</h2>
+      <div class="row split wrap context"><span>原始对话 · #${serial(t.first)}–#${serial(t.last)} · 共 ${t.rows.length} 条</span>
+        <div class="row">${formatButton()}<button class="link" data-act="play">从这里回放</button></div></div>
+      ${records.slice(t.first - 1, t.last).map(message).join('')}
+      <div class="row split wrap">${back(label)}${steps}</div>`
+  }
+
+  function stop() {
+    clearInterval(timer)
+    timer = null
+    if ($('btn-replay')) $('btn-replay').textContent = '开始回放'
+  }
+
+  function playFrame() {
+    const r = scoped[state.cursor]
+    $('frame').innerHTML = `<div class="row split wrap context">
+      <strong>阶段 ${r.phase} · ${escape(r.task.title)}</strong>
+      <button class="link" data-act="open" data-n="${r.n}">查看上下文 ${icon}</button></div>${message(r)}`
+    $('position').textContent = (state.cursor + 1) + ' / ' + scoped.length
+    $('seek').value = state.cursor
+    $('prev').disabled = state.cursor === 0
+    $('next').disabled = state.cursor === scoped.length - 1
+    if ($('next').disabled) stop()
+  }
+
+  function play() {
+    $('controls').innerHTML = back('返回阅读') + `<strong>${scope()} · ${scoped.length} 条消息</strong>` + formatButton()
+    if (!scoped.length) {
+      $('content').innerHTML = empty()
+      return
+    }
+    $('content').innerHTML = `<p class="small">按记录顺序模拟回放，每条默认停留 5 秒。间隔与真实耗时无关。</p>
+      <div class="player">
+        <button class="btn primary" id="btn-replay" data-act="toggle">开始回放</button>
+        <button class="btn" id="prev" data-act="step" data-n="-1">上一条</button>
+        <button class="btn" id="next" data-act="step" data-n="1">下一条</button>
+        <select id="speed" aria-label="回放速度">${[0.5, 1, 2, 5].map(v =>
+          `<option value="${v}" ${v === speed ? 'selected' : ''}>${v}×</option>`).join('')}</select>
+        <input id="seek" type="range" min="0" max="${scoped.length - 1}" aria-label="回放进度">
+        <span class="small" id="position"></span></div><div id="frame"></div>`
+    playFrame()
+  }
+
+  function start() {
+    if (state.cursor === scoped.length - 1) {
+      state.cursor = 0
+      playFrame()
+    }
+    if (scoped.length < 2) return
+    $('btn-replay').textContent = '暂停回放'
+    timer = setInterval(() => { state.cursor++; playFrame() }, 5000 / speed)
+  }
+
+  function render() {
+    stop()
+    query()
+    nav()
+    $('reader').hidden = state.mode === 'tech'
+    $('tech-pane').hidden = state.mode !== 'tech'
+    $('latest').hidden = state.mode !== 'list' || searching() || !!state.phase
+    if (state.mode === 'tech') return
+    if (state.mode === 'detail') detail()
+    else if (state.mode === 'play') play()
+    else list()
+  }
+
+  // Store navigation state locally, including the reading position. No query text in the URL.
+  history.scrollRestoration = 'manual'
+  function snapshot() {
+    return { reader: true, state: { ...state }, y: window.scrollY,
+      expanded: Array.from(document.querySelectorAll('.message details[open]'), d => d.closest('.message').id) }
+  }
+  function navigate(next, { replace = false, target = '', keepY = false } = {}) {
+    const y = window.scrollY
+    if (!replace) history.replaceState(snapshot(), '')
+    state = { ...initial(), ...next, depth: state.depth + (replace ? 0 : 1) }
+    const url = state.mode === 'tech' ? '#tech' : '#chat'
+    const entry = { reader: true, state: { ...state } }
+    if (replace) history.replaceState(entry, '', url)
+    else history.pushState(entry, '', url)
+    typing = false
+    render()
+    if (target) {
+      const node = $(target)
+      const mark = node?.querySelector('mark')
+      if (node) {
+        node.focus({ preventScroll: true })
+        ;(mark || node).scrollIntoView({ block: mark ? 'center' : 'start' })
       }
+    } else if (keepY) window.scrollTo(0, y)
+    else window.scrollTo(0, 0)
+  }
+
+  function restore(entry) {
+    typing = false
+    state = entry?.reader ? entry.state : initial()
+    if (location.hash === '#tech') state.mode = 'tech'
+    render()
+    for (const id of entry?.expanded || []) {
+      const d = $(id)?.querySelector('details')
+      if (d) d.open = true
     }
-    return html.join('');
+    window.scrollTo(0, entry?.y || 0)
+  }
+  window.addEventListener('popstate', e => restore(e.state))
+
+  function backOne() {
+    if (state.depth) history.back()
+    else navigate(initial(), { replace: true })
   }
 
-  var curFilter = 'all';
-  var curKw = '';
-  var expandAllLong = false;
-  var replayMode = false;
-  var replayRunning = false;
-  var replayQueue = [];
-  var replayCursor = 0;
-  var replaySeq = 0;
-  var replayTimers = [];
-  var speedLevels = [
-    { label: '1× 语速', gapMs: 750 },
-    { label: '2× 语速', gapMs: 360 },
-    { label: '极速', gapMs: 120 }
-  ];
-  var speedIdx = 0;
-
-  function clearReplayTimers() {
-    replaySeq++;
-    for (var i = 0; i < replayTimers.length; i++) clearTimeout(replayTimers[i]);
-    replayTimers = [];
+  function openRecord(n, replace = false) {
+    const r = records[n - 1]
+    navigate({ ...state, mode: 'detail', task: r.task.index, focus: n,
+      fromPlay: state.mode === 'play' || (replace && state.fromPlay) },
+      { replace, target: searching() || n !== r.task.first ? 'msg-' + r.m.id : '' })
   }
 
-  function closeSidebar() {
-    $('sidebar').classList.remove('is-open');
-    $('backdrop').classList.remove('is-open');
+  function find() {
+    if (composing) return
+    const q = $('chat-search').value
+    const filter = $('filter').value
+    if (state.q === q && state.filter === filter && state.mode === 'list') return
+    const phase = searching() ? state.phase : 0
+    navigate({ q, filter, phase }, { replace: typing })
+    typing = true
   }
-  $('menu-btn').addEventListener('click', function () {
-    var open = !$('sidebar').classList.contains('is-open');
-    $('sidebar').classList.toggle('is-open', open);
-    $('backdrop').classList.toggle('is-open', open);
-  });
-  $('backdrop').addEventListener('click', closeSidebar);
 
-  $('theme-btn').addEventListener('click', function () {
-    var dark = document.documentElement.getAttribute('data-theme') !== 'dark';
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    $('theme-btn').textContent = dark ? '浅色模式' : '深色模式';
-  });
+  function showImage(n, i) {
+    const file = records[n - 1].m.images[i]
+    const img = $('lightbox-img')
+    stop()
+    img.src = images[file]
+    img.alt = '消息 #' + serial(n) + ' 的图片 ' + file
+    $('caption').textContent = img.alt
+    $('lightbox').showModal()
+  }
 
-  var modal = $('overview-modal');
-  $('overview-btn').addEventListener('click', function () { modal.hidden = false; });
-  $('modal-close').addEventListener('click', function () { modal.hidden = true; });
-  modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
-
-  var lb = $('lightbox');
-  lb.addEventListener('click', function () { lb.hidden = true; });
-
-  $('toggle-actions-btn').addEventListener('click', function () {
-    expandAllLong = !expandAllLong;
-    $('toggle-actions-btn').textContent = expandAllLong ? '折叠过长回复' : '展开全部长回复';
-    renderAllImmediate();
-  });
-
-  function getFilteredMessages() {
-    var out = [];
-    for (var i = 0; i < MESSAGES.length; i++) {
-      var m = MESSAGES[i];
-      if (curFilter === 'user' && m.role !== 'user') continue;
-      if ((curFilter === 'Codex' || curFilter === 'Antigravity') && m.tool !== curFilter) continue;
-      if (curKw) {
-        var hay = (m.time + ' ' + m.tool + ' ' + m.text + ' ' + (m.progress ? m.progress.join(' ') : '')).toLowerCase();
-        if (hay.indexOf(curKw) < 0) continue;
+  document.addEventListener('click', e => {
+    if (e.target === $('lightbox') || e.target === $('lightbox-img')) {
+      $('lightbox').close()
+      return
+    }
+    const el = e.target.closest('[data-act]')
+    if (!el || el.disabled || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    const n = Number(el.dataset.n)
+    switch (el.dataset.act) {
+      case 'theme': document.documentElement.classList.toggle('dark'); break
+      case 'home': navigate(initial()); break
+      case 'tech': navigate({ mode: 'tech' }); break
+      case 'back': backOne(); break
+      case 'phase':
+        if (state.mode === 'detail') navigate({ phase: n })
+        else navigate({ ...state, phase: n, page: 0, cursor: 0, focus: 0 })
+        break
+      case 'page': navigate({ ...state, page: n }); break
+      case 'clear': navigate({ phase: state.phase }); break
+      case 'latest': openRecord(latest.last); break
+      case 'open': openRecord(n); break
+      case 'neighbor':
+        openRecord(searching() ? scoped[n].n : tasks.filter(inPhase)[n].first, true)
+        break
+      case 'format': navigate({ ...state, raw: !state.raw }, { replace: true, keepY: true }); break
+      case 'image': showImage(n, Number(el.dataset.i)); break
+      case 'close': $('lightbox').close(); break
+      case 'play': {
+        const pos = state.mode === 'detail' ? scoped.findIndex(r => r.n === state.focus) : 0
+        navigate({ ...state, mode: 'play', cursor: Math.max(0, pos), focus: 0 })
+        break
       }
-      out.push(m);
+      case 'toggle': if (timer) stop(); else start(); break
+      case 'step': stop(); state.cursor += n; playFrame(); break
     }
-    return out;
-  }
+  })
 
-  function buildPhaseDivider(phaseId) {
-    var ph = PHASES[0];
-    for (var i = 0; i < PHASES.length; i++) if (PHASES[i].id === phaseId) ph = PHASES[i];
-    var d = document.createElement('div');
-    d.className = 'phase-divider';
-    d.id = 'phase-sec-' + ph.id;
-    var p = document.createElement('span');
-    p.className = 'phase-pill';
-    p.textContent = ph.name + ' · ' + ph.span;
-    d.appendChild(p);
-    return d;
-  }
-
-  function buildBubble(m, animate) {
-    if (m.role === 'user') {
-      var row = document.createElement('div');
-      row.className = 'msg-row is-user' + (animate ? ' anim-pop' : '');
-      row.id = 'msg-' + m.id;
-      var col = document.createElement('div');
-      col.className = 'msg-col-user';
-      var meta = document.createElement('div');
-      meta.className = 'msg-meta-user';
-      meta.innerHTML = '<span>' + esc(m.time) + '</span><span class="user-tool-tag">→ ' + esc(m.tool) + '</span><span class="user-badge">你</span>';
-      col.appendChild(meta);
-      if (m.files && m.files.length) {
-        var ar = document.createElement('div');
-        ar.className = 'attach-row';
-        for (var i = 0; i < m.files.length; i++) {
-          var chip = document.createElement('span');
-          chip.className = 'attach-chip';
-          chip.textContent = '📎 ' + m.files[i];
-          ar.appendChild(chip);
-        }
-        col.appendChild(ar);
-      }
-      var b = document.createElement('div');
-      b.className = 'bubble-user';
-      b.innerHTML = fmtInline(m.text).replace(/\r?\n/g, '<br>');
-      col.appendChild(b);
-      row.appendChild(col);
-      return row;
+  $('chat-search').addEventListener('compositionstart', () => { composing = true })
+  $('chat-search').addEventListener('compositionend', () => { composing = false; find() })
+  $('chat-search').addEventListener('input', find)
+  $('chat-search').addEventListener('blur', () => { typing = false })
+  $('filter').addEventListener('change', () => { find(); typing = false })
+  $('jump').addEventListener('change', e => {
+    if (!e.target.value) return
+    const t = tasks[Number(e.target.value)]
+    const pos = tasks.filter(u => u.phase === t.phase).indexOf(t)
+    navigate({ phase: t.phase, page: Math.floor(pos / 8) }, { target: 'task-' + t.index })
+  })
+  document.addEventListener('change', e => {
+    if (e.target.id === 'pages') navigate({ ...state, page: Number(e.target.value) })
+    if (e.target.id === 'speed') {
+      speed = Number(e.target.value)
+      if (timer) { stop(); start() }
     }
-
-    var isCodex = m.tool === 'Codex';
-    var aRow = document.createElement('div');
-    aRow.className = 'msg-row msg-ai ' + (isCodex ? 'is-codex' : 'is-ag') + (animate ? ' anim-pop' : '');
-    aRow.id = 'msg-' + m.id;
-
-    var av = document.createElement('div');
-    av.className = 'avatar ' + (isCodex ? 'is-codex' : 'is-ag');
-    av.textContent = isCodex ? 'C' : 'A';
-
-    var aCol = document.createElement('div');
-    aCol.className = 'msg-col-ai';
-
-    var aMeta = document.createElement('div');
-    aMeta.className = 'msg-meta-ai';
-    aMeta.innerHTML =
-      '<span class="tag-pill ' + (isCodex ? 'is-codex' : 'is-ag') + '">' + esc(m.tool) + '</span>' +
-      '<span class="round-id">' + esc(m.time) + '</span>';
-
-    var bubble = document.createElement('div');
-    bubble.className = 'bubble-ai';
-
-    if (m.progress && m.progress.length) {
-      var pd = document.createElement('details');
-      pd.className = 'prog-box';
-      var ps = document.createElement('summary');
-      ps.textContent = '▸ 中间过程播报（' + m.progress.length + ' 条）';
-      var pl = document.createElement('ol');
-      pl.className = 'prog-list';
-      for (var p = 0; p < m.progress.length; p++) {
-        var pli = document.createElement('li');
-        pli.innerHTML = fmtInline(m.progress[p]).replace(/\r?\n/g, '<br>');
-        pl.appendChild(pli);
-      }
-      pd.appendChild(ps);
-      pd.appendChild(pl);
-      bubble.appendChild(pd);
+  })
+  document.addEventListener('input', e => {
+    if (e.target.id === 'seek') { stop(); state.cursor = Number(e.target.value); playFrame() }
+  })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop() })
+  document.addEventListener('keydown', e => {
+    if (e.isComposing || $('lightbox').open || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.key === '/' && state.mode !== 'tech' && e.target !== $('chat-search')) {
+      e.preventDefault()
+      $('chat-search').focus()
+      $('chat-search').select()
     }
-
-    var isLong = m.text.length > 650 && !expandAllLong;
-    var body = document.createElement('div');
-    body.className = 'msg-body' + (isLong ? ' is-clamped' : '');
-    body.innerHTML = renderMd(m.text);
-    bubble.appendChild(body);
-
-    if (isLong) {
-      var exp = document.createElement('button');
-      exp.type = 'button';
-      exp.className = 'expand-btn';
-      exp.textContent = '展开完整回复（' + m.text.length + ' 字）';
-      exp.addEventListener('click', function () {
-        var clamped = body.classList.toggle('is-clamped');
-        exp.textContent = clamped ? '展开完整回复（' + m.text.length + ' 字）' : '收起长回复';
-      });
-      bubble.appendChild(exp);
-    }
-
-    var sm = buildSummary(m);
-    if (sm) {
-      var sb = document.createElement('div');
-      sb.className = 'sum-box';
-      var h = '';
-      if (sm.acts.length) {
-        h += '<div class="sum-title">⚙️ 本轮大致做了什么（' + sm.acts.length + ' 项）</div><ol>';
-        for (var a1 = 0; a1 < sm.acts.length; a1++) h += '<li>' + fmtInline(sm.acts[a1]) + '</li>';
-        h += '</ol>';
-      }
-      if (sm.res.length) {
-        h += '<div class="sum-res"><div class="sum-title">📦 落地结果与实测</div><ul>';
-        for (var r1 = 0; r1 < sm.res.length; r1++) h += '<li>' + fmtInline(sm.res[r1]) + '</li>';
-        h += '</ul></div>';
-      }
-      sb.innerHTML = h;
-      bubble.appendChild(sb);
-    }
-
-    var arts = extractArtifacts(m.text);
-    if (arts.length) {
-      var ab = document.createElement('div');
-      ab.className = 'art-box';
-      var at = document.createElement('div');
-      at.className = 'art-title';
-      at.textContent = '📦 本轮产物 / 引用（' + arts.length + '）';
-      var al = document.createElement('div');
-      al.className = 'art-list';
-      for (var q = 0; q < arts.length; q++) {
-        var ch = document.createElement(arts[q].url ? 'a' : 'span');
-        ch.className = 'art-chip';
-        if (arts[q].url) { ch.href = arts[q].target; ch.target = '_blank'; ch.rel = 'noopener'; }
-        ch.innerHTML = '<b>' + esc(arts[q].label) + '</b>' + (arts[q].url ? '' : '<code>' + esc(arts[q].target) + '</code>');
-        al.appendChild(ch);
-      }
-      ab.appendChild(at);
-      ab.appendChild(al);
-      bubble.appendChild(ab);
-    }
-
-    if (m.images && m.images.length) {
-      var pr = document.createElement('div');
-      pr.className = 'pics-row';
-      for (var k = 0; k < m.images.length; k++) {
-        var src = IMAGES[m.images[k]];
-        if (!src) continue;
-        (function (u) {
-          var imgEl = document.createElement('img');
-          imgEl.src = u;
-          imgEl.alt = '实机与界面截图';
-          imgEl.loading = 'lazy';
-          imgEl.addEventListener('click', function () {
-            $('lightbox-img').src = u;
-            lb.hidden = false;
-          });
-          pr.appendChild(imgEl);
-        })(src);
-      }
-      bubble.appendChild(pr);
-    }
-
-    aCol.appendChild(aMeta);
-    aCol.appendChild(bubble);
-    aRow.appendChild(av);
-    aRow.appendChild(aCol);
-    return aRow;
-  }
-
-  function scrollBottom() {
-    var st = $('chat-stream');
-    st.scrollTop = st.scrollHeight;
-  }
-
-  function updateDockUi() {
-    var total = replayQueue.length;
-    if (!replayMode) {
-      $('btn-replay').textContent = '▶ 从头回放';
-      $('btn-step').disabled = false;
-      $('replay-status').textContent = '共 ' + total + ' 条真实对话气泡（不缩写）· 支持按阶段跳转与回放';
-    } else if (replayCursor >= total && !replayRunning) {
-      $('btn-replay').textContent = '▶ 重新回放';
-      $('btn-step').disabled = true;
-      $('replay-status').textContent = '回放完成（' + total + ' / ' + total + ' 条）';
-    } else {
-      $('btn-replay').textContent = replayRunning ? '⏸ 暂停回放' : '▶ 继续回放';
-      $('btn-step').disabled = replayRunning || replayCursor >= total;
-      $('replay-status').textContent = (replayRunning ? '实时回放中：第 ' : '已暂停：第 ') + replayCursor + ' / ' + total + ' 条';
-    }
-    var hasLast = replayQueue.length > 0 && replayCursor >= replayQueue.length && replayQueue[replayQueue.length - 1].id === MESSAGES[MESSAGES.length - 1].id;
-    $('finale-banner').hidden = !hasLast;
-  }
-
-  var BATCH_SIZE = 40;
-  var renderedCount = 0;
-  var renderedLastPhase = -1;
-
-  function updateLoadMoreUi() {
-    var rem = replayQueue.length - renderedCount;
-    var show = !replayMode && rem > 0;
-    $('load-more-wrap').hidden = !show;
-    if (show) {
-      $('load-more-btn').textContent = '继续加载下面 ' + Math.min(BATCH_SIZE, rem) + ' 条（还剩 ' + rem + ' 条）';
-    }
-  }
-
-  function appendNextBatch(limitCount) {
-    if (renderedCount >= replayQueue.length) {
-      updateLoadMoreUi();
-      return;
-    }
-    var target = Math.min(replayQueue.length, limitCount || (renderedCount + BATCH_SIZE));
-    var inner = $('chat-inner');
-    var frag = document.createDocumentFragment();
-    for (var i = renderedCount; i < target; i++) {
-      var m = replayQueue[i];
-      if (m.phase !== renderedLastPhase) {
-        frag.appendChild(buildPhaseDivider(m.phase));
-        renderedLastPhase = m.phase;
-      }
-      frag.appendChild(buildBubble(m, false));
-    }
-    inner.appendChild(frag);
-    renderedCount = target;
-    replayCursor = renderedCount;
-    updateLoadMoreUi();
-    updateDockUi();
-  }
-
-  function renderAllImmediate() {
-    clearReplayTimers();
-    replayMode = false;
-    replayRunning = false;
-    replayQueue = getFilteredMessages();
-    renderedCount = 0;
-    renderedLastPhase = -1;
-    $('chat-inner').innerHTML = '';
-    $('empty-box').hidden = replayQueue.length > 0;
-    $('arch-teaser').hidden = !(curFilter === 'all' && !curKw);
-    if (replayQueue.length > 0) {
-      appendNextBatch(BATCH_SIZE);
-    } else {
-      replayCursor = 0;
-      updateLoadMoreUi();
-      updateDockUi();
-    }
-  }
-
-  $('load-more-btn').addEventListener('click', function () {
-    appendNextBatch(renderedCount + BATCH_SIZE);
-  });
-  $('chat-stream').addEventListener('scroll', function () {
-    if (replayMode || renderedCount >= replayQueue.length) return;
-    var st = $('chat-stream');
-    if (st.scrollTop + st.clientHeight >= st.scrollHeight - 420) {
-      appendNextBatch(renderedCount + BATCH_SIZE);
-    }
-  });
-
-  var lastRenderedPhase = -1;
-  function playAt(idx, autoChain) {
-    if (idx >= replayQueue.length) {
-      replayRunning = false;
-      $('typing-indicator').hidden = true;
-      updateDockUi();
-      return;
-    }
-    var seq = replaySeq;
-    var m = replayQueue[idx];
-    var inner = $('chat-inner');
-    if (m.phase !== lastRenderedPhase) {
-      inner.appendChild(buildPhaseDivider(m.phase));
-      lastRenderedPhase = m.phase;
-    }
-    inner.appendChild(buildBubble(m, true));
-    replayCursor = idx + 1;
-    updateDockUi();
-    scrollBottom();
-    if (!autoChain || replayCursor >= replayQueue.length) {
-      replayRunning = false;
-      updateDockUi();
-      return;
-    }
-    var sp = speedLevels[speedIdx];
-    replayTimers.push(setTimeout(function () {
-      if (seq !== replaySeq || !replayRunning) return;
-      playAt(replayCursor, true);
-    }, sp.gapMs));
-  }
-
-  function startReplayFrom(startPhase) {
-    clearReplayTimers();
-    var all = getFilteredMessages();
-    if (!all.length) return renderAllImmediate();
-    if (startPhase) {
-      var sub = [];
-      for (var i = 0; i < all.length; i++) if (all[i].phase >= startPhase) sub.push(all[i]);
-      replayQueue = sub.length ? sub : all;
-    } else {
-      replayQueue = all;
-    }
-    replayMode = true;
-    replayRunning = true;
-    replayCursor = 0;
-    lastRenderedPhase = -1;
-    $('chat-inner').innerHTML = '';
-    $('load-more-wrap').hidden = true;
-    $('arch-teaser').hidden = true;
-    $('empty-box').hidden = true;
-    updateDockUi();
-    playAt(0, true);
-  }
-
-  $('btn-replay').addEventListener('click', function () {
-    if (!replayMode || replayCursor >= replayQueue.length) return startReplayFrom(0);
-    if (replayRunning) {
-      clearReplayTimers();
-      replayRunning = false;
-      updateDockUi();
-    } else {
-      replayRunning = true;
-      updateDockUi();
-      playAt(replayCursor, true);
-    }
-  });
-  $('btn-step').addEventListener('click', function () {
-    if (!replayMode) {
-      clearReplayTimers();
-      replayQueue = getFilteredMessages();
-      if (!replayQueue.length) return;
-      replayMode = true;
-      replayRunning = false;
-      replayCursor = 0;
-      lastRenderedPhase = -1;
-      $('chat-inner').innerHTML = '';
-      $('arch-teaser').hidden = true;
-      $('empty-box').hidden = true;
-      updateDockUi();
-      playAt(0, false);
-      return;
-    }
-    if (!replayRunning && replayCursor < replayQueue.length) playAt(replayCursor, false);
-  });
-  $('btn-speed').addEventListener('click', function () {
-    speedIdx = (speedIdx + 1) % speedLevels.length;
-    $('btn-speed').textContent = speedLevels[speedIdx].label;
-  });
-  $('btn-show-all').addEventListener('click', renderAllImmediate);
-
-  $('tool-filters').addEventListener('click', function (e) {
-    var btn = e.target;
-    while (btn && btn !== $('tool-filters') && !btn.getAttribute('data-filter')) btn = btn.parentNode;
-    if (!btn || btn === $('tool-filters')) return;
-    curFilter = btn.getAttribute('data-filter');
-    var allB = $('tool-filters').querySelectorAll('.fpill');
-    for (var i = 0; i < allB.length; i++) allB[i].className = 'fpill' + (allB[i] === btn ? ' is-active' : '');
-    renderAllImmediate();
-  });
-  $('chat-search').addEventListener('input', function () {
-    curKw = ($('chat-search').value || '').trim().toLowerCase();
-    renderAllImmediate();
-  });
-
-  var pNav = $('phase-nav');
-  for (var pn = 0; pn < PHASES.length; pn++) {
-    (function (ph) {
-      var cnt = 0;
-      for (var c = 0; c < MESSAGES.length; c++) if (MESSAGES[c].phase === ph.id) cnt++;
-      var row = document.createElement('div');
-      row.className = 'pnav-row';
-      var jBtn = document.createElement('button');
-      jBtn.type = 'button';
-      jBtn.className = 'pnav-jump';
-      jBtn.innerHTML = '<div class="pnav-title">' + esc(ph.name) + '</div><div class="pnav-span">' + esc(ph.span) + ' · ' + cnt + ' 条</div>';
-      jBtn.addEventListener('click', function () {
-        if (replayMode) renderAllImmediate();
-        closeSidebar();
-        var sec = $('phase-sec-' + ph.id);
-        if (!sec) {
-          var idx = -1;
-          for (var k = 0; k < replayQueue.length; k++) {
-            if (replayQueue[k].phase === ph.id) { idx = k; break; }
-          }
-          if (idx >= 0) appendNextBatch(Math.min(replayQueue.length, idx + BATCH_SIZE));
-          sec = $('phase-sec-' + ph.id);
-        }
-        if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-      var pBtn = document.createElement('button');
-      pBtn.type = 'button';
-      pBtn.className = 'pnav-play';
-      pBtn.textContent = '▶';
-      pBtn.title = '从' + ph.name + '开始回放';
-      pBtn.addEventListener('click', function () { closeSidebar(); startReplayFrom(ph.id); });
-      row.appendChild(jBtn);
-      row.appendChild(pBtn);
-      pNav.appendChild(row);
-    })(PHASES[pn]);
-  }
-
-  function switchView(nextView, syncHash) {
-    var isTech = nextView === 'tech';
-    if (isTech) {
-      clearReplayTimers();
-      replayRunning = false;
-      updateDockUi();
-      closeSidebar();
-    }
-    $('tab-chat').className = 'vtab' + (isTech ? '' : ' is-active');
-    $('tab-tech').className = 'vtab' + (isTech ? ' is-active' : '');
-    $('tech-anchors').hidden = !isTech;
-    $('sidebar').hidden = isTech;
-    $('chat-pane').hidden = isTech;
-    $('tech-pane').hidden = !isTech;
-    $('menu-btn').hidden = isTech;
-    $('toggle-actions-btn').hidden = isTech;
-    if (isTech) $('tech-pane').scrollTop = 0;
-    if (syncHash) {
-      try { window.history.replaceState(null, '', '#' + (isTech ? 'tech' : 'chat')); } catch (e) {}
-    }
-  }
-  $('tab-chat').addEventListener('click', function () { switchView('chat', true); });
-  $('tab-tech').addEventListener('click', function () { switchView('tech', true); });
-  $('teaser-tech-btn').addEventListener('click', function () { switchView('tech', true); });
-  $('jump-to-chat-btn').addEventListener('click', function () { switchView('chat', true); });
-  $('modal-jump-tech').addEventListener('click', function () { modal.hidden = true; switchView('tech', true); });
-  $('tech-anchors').addEventListener('click', function (e) {
-    var btn = e.target;
-    while (btn && btn !== $('tech-anchors') && !btn.getAttribute('data-anchor')) btn = btn.parentNode;
-    if (!btn || btn === $('tech-anchors')) return;
-    var sec = $(btn.getAttribute('data-anchor'));
-    if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-
-  renderAllImmediate();
-  if (window.location.hash === '#tech') switchView('tech', false);
-})();
+    if (e.key === 'Escape' && e.target !== $('chat-search') && state.mode !== 'list') backOne()
+  })
+  restore(history.state)
+  history.replaceState(snapshot(), '')
+})()
 </script>
 </body>
 </html>
