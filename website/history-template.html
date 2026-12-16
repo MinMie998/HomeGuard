@@ -74,6 +74,8 @@ svg { vertical-align: middle; flex: none; width: 18px; height: 18px; fill: none;
 .top .shell { height: 68px }
 .brand { font-size: 20px; font-weight: 730; letter-spacing: -.6px; color: var(--ink) }
 .brand svg { width: 34px; height: 38px; stroke: none }
+.brand { white-space: nowrap; letter-spacing: 0; min-height: 44px }
+.brand .home-label { font-size: 15px; font-weight: 600 }
 .views { gap: 4px; margin-left: auto; font-size: 14px; font-weight: 520 }
 .views > * { padding: 0 15px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 9px; min-height: 38px }
 .views [aria-current=page] { color: var(--accent); background: var(--tint); font-weight: 650 }
@@ -138,13 +140,19 @@ kbd { font: 14px/1.4 monospace; border: 1px solid var(--rule); padding: 0 6px; b
 .ref:hover { background: var(--tint) }
 .source .link { margin-left: auto }
 .source .link svg { width: 16px }
+.disclosure svg { transform: rotate(90deg) }
+.disclosure[aria-expanded=true] svg { transform: rotate(-90deg) }
+.transcript { margin-top: 10px; padding-top: 5px; border-top: 1px solid var(--rule) }
+.transcript .message { box-shadow: none }
+.transcript .collapse { display: flex; margin: 0 auto }
+.disclosure { scroll-margin-top: var(--sticky) }
 .paging { justify-content: center; gap: 17px; margin-top: 22px; font-size: 14px }
 .paging select { font-variant-numeric: tabular-nums }
 .hit { padding-block: 14px }
 .hit .link { flex: none }
-.hit p { margin: 6px 0 1px; white-space: pre-wrap }
+.hit > p { margin: 6px 0 1px; white-space: pre-wrap }
 .hit .small { font-size: 13px }
-.hit strong { font-size: 15px }
+.hit > .row strong { font-size: 15px }
 mark { background: var(--mark); border-radius: 3px; color: #362604 }
 .empty { padding: 54px 16px; text-align: center }
 .empty p { margin: 7px 0 15px }
@@ -231,6 +239,7 @@ tr:last-child td { border-bottom: none }
 @media (max-width: 580px) {
   .shell { width: calc(100% - 26px) }
   .views svg,.wide { display: none }
+  .brand .home-label { font-size: 14px }
   .views > * { padding: 0 8px; min-height: 34px }
   .toolbar { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .find { grid-column: 1 / -1 }
@@ -271,11 +280,11 @@ tr:last-child td { border-bottom: none }
 <body>
 <header class="top">
   <div class="shell row">
-    <a class="brand row" href="#chat" data-act="home" aria-label="HomeGuard 开发历程首页">
+    <a class="brand row" href="https://minmie998.github.io/HomeGuard/" aria-label="返回 HomeGuard 首页" title="返回 HomeGuard 首页">
       <svg viewBox="0 0 36 40" aria-hidden="true">
         <path fill="#006c62" d="M18 1 34 7v11c0 10-7 16-16 21C9 34 2 28 2 18V7Z"/>
         <path stroke="white" stroke-width="2.3" d="m9 18 9-8 9 8m-15-2v10h4v-6h4v6h4V16"/>
-      </svg>HomeGuard
+      </svg><span class="home-label">返回<span class="wide"> HomeGuard </span>首页</span>
     </a>
     <nav class="views row" aria-label="阅读视图">
       <a href="#chat" data-act="home" id="tab-chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span><span class="wide">任务</span>阅读</span></a>
@@ -540,16 +549,16 @@ tr:last-child td { border-bottom: none }
     return names.length || pics.length ? `<div class="attachment">${names.join('')}${pics.join('')}</div>` : ''
   }
 
-  function message(r) {
+  function message(r, prefix = '', focus = state.focus, raw = state.raw) {
     const { m, n } = r
     const steps = m.progress || []
     const open = needle() && steps.some(s => s.toLowerCase().includes(needle()))
     const process = steps.length ? `<details ${open ? 'open' : ''}>
       <summary>过程记录 · ${steps.length} 条</summary>
       <ol>${steps.map(s => '<li class="text">' + highlight(s) + '</li>').join('')}</ol></details>` : ''
-    const body = state.raw || needle() ? `<div class="text">${highlight(m.text)}</div>` : prose(m.text)
+    const body = raw || needle() ? `<div class="text">${highlight(m.text)}</div>` : prose(m.text)
     const author = m.role === 'user' ? '用户' : '助手'
-    return `<article class="message card ${m.role === 'user' ? 'user' : ''} ${n === state.focus ? 'focus' : ''}" id="msg-${escape(m.id)}" tabindex="-1">
+    return `<article class="message card ${m.role === 'user' ? 'user' : ''} ${n === focus ? 'focus' : ''}" id="${prefix}msg-${escape(m.id)}" tabindex="-1">
       <header class="row wrap"><span class="author">${highlight(author)}</span><span>${highlight(m.tool || '工具未记录')}</span>
         <span>${highlight(m.time || '时间未记录')}</span><span title="${escape(m.id)}">${highlight('#' + serial(n))}</span></header>
       ${process}${m.text ? body : '<p class="small">正文未记录</p>'}${attachments(r)}</article>`
@@ -563,16 +572,66 @@ tr:last-child td { border-bottom: none }
       ${id === 5 ? '<p class="small">本阶段的消息分两段出现，保留原始顺序。</p>' : ''}</div>`
   }
 
+  function disclosureLabel(n, open) {
+    return (open ? '收起' : '展开') + '原始对话 · ' + records[n - 1].task.rows.length + ' 条 ' + icon
+  }
+
+  function disclosure(n) {
+    return `<button class="link disclosure" id="toggle-${n}" data-act="transcript" data-n="${n}"
+      aria-expanded="false" aria-controls="thread-${n}">${disclosureLabel(n, false)}</button>`
+  }
+
+  // Each search hit has its own panel, even when multiple hits share a task.
+  function expand(n, focus = 0, raw = false, scroll = false) {
+    const button = $('toggle-' + n), panel = $('thread-' + n)
+    if (!button || !panel) return
+    const t = records[n - 1].task
+    const prefix = searching() ? 'hit-' + n + '-' : ''
+    const format = needle() ? '<span class="small">原文已高亮</span>' :
+      `<button class="link" data-act="format-inline" data-n="${n}">${raw ? '排版阅读' : '原始文本'}</button>`
+    panel.dataset.focus = focus
+    panel.dataset.raw = raw
+    panel.innerHTML = `<div class="row split wrap context"><span class="small">原始对话 · #${serial(t.first)}–#${serial(t.last)}</span>
+      <div class="row">${format}<button class="link" data-act="play" data-n="${focus || n}">从这里回放</button></div></div>
+      ${records.slice(t.first - 1, t.last).map(r => message(r, prefix, focus, raw)).join('')}
+      <button class="link collapse" data-act="transcript" data-n="${n}">↑ 收起原始对话</button>`
+    panel.hidden = false
+    button.setAttribute('aria-expanded', 'true')
+    button.innerHTML = disclosureLabel(n, true)
+    if (focus && scroll) {
+      const node = $(prefix + 'msg-' + records[focus - 1].m.id)
+      node.focus({ preventScroll: true })
+      const mark = node.querySelector('mark')
+      ;(mark || node).scrollIntoView({ block: mark ? 'center' : 'start' })
+    }
+  }
+
+  function toggleTranscript(n, fromBottom) {
+    const button = $('toggle-' + n), panel = $('thread-' + n)
+    if (panel.hidden) {
+      expand(n, searching() ? n : 0, state.raw, searching())
+      return
+    }
+    panel.hidden = true
+    panel.replaceChildren()
+    button.setAttribute('aria-expanded', 'false')
+    button.innerHTML = disclosureLabel(n, false)
+    if (fromBottom) {
+      button.focus({ preventScroll: true })
+      button.scrollIntoView({ block: 'nearest' })
+    }
+  }
+
   function card(t) {
     const imageCount = t.rows.reduce((total, m) => total + (m.images?.length || 0), 0)
     return `<article class="card task" id="task-${t.index}">
       <div class="row split card-head"><h3>${escape(t.title)}</h3><span class="small">${escape(t.span)}</span></div>
       <dl class="brief"><dt>需求</dt><dd>${escape(t.ask)}</dd><dt>处理</dt><dd>${escape(t.work)}</dd><dt>结果</dt><dd>${escape(t.result)}</dd></dl>
       <div class="source row wrap"><div class="refs row small">依据 ${t.refs.map(n =>
-        `<button class="ref" data-act="open" data-n="${n}" title="定位到原始消息 #${serial(n)}">#${serial(n)}</button>`).join('')}</div>
+        `<button class="ref" data-act="evidence" data-n="${n}" title="定位到原始消息 #${serial(n)}">#${serial(n)}</button>`).join('')}</div>
         ${imageCount ? `<span class="small">${imageCount} 张图片</span>` : ''}
-        <button class="link" data-act="open" data-n="${t.first}">查看原始对话 · ${t.rows.length} 条 ${icon}</button>
-      </div></article>`
+        ${disclosure(t.first)}
+      </div><div class="transcript" id="thread-${t.first}" hidden></div></article>`
   }
 
   function hit(r) {
@@ -583,9 +642,9 @@ tr:last-child td { border-bottom: none }
     const excerpt = (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '')
     return `<article class="hit card"><div class="row split wrap">
       <strong>阶段 ${r.phase} · ${escape(r.task.title)}</strong>
-      <button data-act="open" data-n="${r.n}" class="link">查看原始对话 ${icon}</button></div>
+      ${disclosure(r.n)}</div>
       <div class="small">#${serial(r.n)} · ${escape(r.m.time || '时间未记录')} · ${r.m.role === 'user' ? '用户 → ' : ''}${escape(r.m.tool || '工具未记录')} · ${label}</div>
-      <p>${highlight(excerpt)}</p></article>`
+      <p>${highlight(excerpt)}</p><div class="transcript" id="thread-${r.n}" hidden></div></article>`
   }
 
   function pagination(total) {
@@ -645,7 +704,7 @@ tr:last-child td { border-bottom: none }
       <h2 class="detail-title">${escape(t.title)}</h2>
       <div class="row split wrap context"><span>原始对话 · #${serial(t.first)}–#${serial(t.last)} · 共 ${t.rows.length} 条</span>
         <div class="row">${formatButton()}<button class="link" data-act="play">从这里回放</button></div></div>
-      ${records.slice(t.first - 1, t.last).map(message).join('')}
+      ${records.slice(t.first - 1, t.last).map(r => message(r)).join('')}
       <div class="row split wrap">${back(label)}${steps}</div>`
   }
 
@@ -712,6 +771,8 @@ tr:last-child td { border-bottom: none }
   history.scrollRestoration = 'manual'
   function snapshot() {
     return { reader: true, state: { ...state }, y: window.scrollY,
+      panels: Array.from(document.querySelectorAll('.transcript:not([hidden])'), panel =>
+        [Number(panel.id.slice(7)), Number(panel.dataset.focus), panel.dataset.raw === 'true']),
       expanded: Array.from(document.querySelectorAll('.message details[open]'), d => d.closest('.message').id) }
   }
   function navigate(next, { replace = false, target = '', keepY = false } = {}) {
@@ -740,6 +801,7 @@ tr:last-child td { border-bottom: none }
     state = entry?.reader ? entry.state : initial()
     if (location.hash === '#tech') state.mode = 'tech'
     render()
+    for (const args of entry?.panels || []) expand(...args)
     for (const id of entry?.expanded || []) {
       const d = $(id)?.querySelector('details')
       if (d) d.open = true
@@ -801,6 +863,14 @@ tr:last-child td { border-bottom: none }
       case 'page': navigate({ ...state, page: n }); break
       case 'clear': navigate({ phase: state.phase }); break
       case 'latest': openRecord(latest.last); break
+      case 'transcript': toggleTranscript(n, el.classList.contains('collapse')); break
+      case 'evidence': expand(records[n - 1].task.first, n, state.raw, true); break
+      case 'format-inline': {
+        const panel = $('thread-' + n)
+        expand(n, Number(panel.dataset.focus), panel.dataset.raw !== 'true')
+        panel.querySelector('[data-act="format-inline"]').focus({ preventScroll: true })
+        break
+      }
       case 'open': openRecord(n); break
       case 'neighbor':
         openRecord(searching() ? scoped[n].n : tasks.filter(inPhase)[n].first, true)
@@ -809,7 +879,8 @@ tr:last-child td { border-bottom: none }
       case 'image': showImage(n, Number(el.dataset.i)); break
       case 'close': $('lightbox').close(); break
       case 'play': {
-        const pos = state.mode === 'detail' ? scoped.findIndex(r => r.n === state.focus) : 0
+        const focus = n || (state.mode === 'detail' ? state.focus : 0)
+        const pos = focus ? scoped.findIndex(r => r.n === focus) : 0
         navigate({ ...state, mode: 'play', cursor: Math.max(0, pos), focus: 0 })
         break
       }
