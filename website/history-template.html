@@ -119,6 +119,8 @@ h1 { font-size: 32px; letter-spacing: -.025em }
 .stage .num,.group-num { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: .02em }
 .stage .num svg { vertical-align: -4px }
 .stage .total { color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums }
+.stage .label-wrap { display: flex; flex-direction: column; min-width: 0 }
+.stage .dur-sub { font-size: 12px; color: var(--quiet); font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 1px }
 .stage .mobile { display: none }
 #guide-mobile { display: none }
 .guide { margin: 16px 12px; padding: 16px 0; border-top: 1px solid var(--rule) }
@@ -149,8 +151,11 @@ kbd { font: 14px/1.4 monospace; border: 1px solid var(--rule); padding: 0 6px; b
 .card { padding: 20px 24px 12px; background: var(--paper); border: 1px solid var(--rule); border-radius: 15px; margin-bottom: 14px; box-shadow: var(--shadow) }
 .card, .message, .hit, .group, mark { scroll-margin-top: var(--sticky) }
 .card h3 { font-size: 19px; font-weight: 650 }
-.card-head { flex-wrap: wrap; gap: 4px 10px; margin-bottom: 13px }
+.card-head { flex-wrap: wrap; gap: 6px 10px; margin-bottom: 13px }
 .card-head > .small { white-space: nowrap }
+.card-meta { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap }
+.dur-tag { padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--soft); color: var(--quiet); border: 1px solid var(--rule); font-variant-numeric: tabular-nums; white-space: nowrap }
+.tool-tag { padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 640; background: var(--tint); color: var(--accent); white-space: nowrap }
 .brief { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 6px 16px }
 .brief dt { font-size: 13px; line-height: 1.95; color: var(--quiet); font-weight: 550 }
 .brief dt:last-of-type { color: var(--accent); font-weight: 650 }
@@ -468,7 +473,47 @@ tr:last-child td { border-bottom: none }
   const icon = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>'
   const slots = []
   const byPhase = new Map(phases.map(p => [p.id, p]))
-  const phaseRows = phases.map(p => ({ ...p, rows: messages.filter(m => m.phase === p.id) }))
+  const GAP_MS = 25 * 60000
+  const parseTs = t => {
+    const m = /^(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/.exec(String(t || ''))
+    return m ? new Date(2026, +m[1] - 1, +m[2], +m[3], +m[4]).getTime() : null
+  }
+  const calcActive = rows => {
+    const arr = rows.map(r => parseTs(r.time)).filter(Boolean).sort((a, b) => a - b)
+    if (!arr.length) return { activeMin: 0, sessions: 0 }
+    let sessions = 1, start = arr[0], end = arr[0], activeMin = 0
+    for (let i = 1; i < arr.length; i++) {
+      if (arr[i] - end > GAP_MS) {
+        activeMin += Math.max(1, Math.round((end - start) / 60000))
+        start = end = arr[i]
+        sessions++
+      } else {
+        end = arr[i]
+      }
+    }
+    activeMin += Math.max(1, Math.round((end - start) / 60000))
+    return { activeMin, sessions }
+  }
+  const fmtDur = min => {
+    if (min < 1) return '< 1 分钟'
+    const h = Math.floor(min / 60), m = min % 60
+    if (!h) return `约 ${m} 分钟`
+    return m ? `约 ${h} 小时 ${m} 分钟` : `约 ${h} 小时`
+  }
+  const fmtDurShort = min => {
+    const h = Math.floor(min / 60), m = min % 60
+    if (!h) return `~${m}m`
+    return `~${h}h${m ? String(m).padStart(2, '0') + 'm' : ''}`
+  }
+  const phaseRows = phases.map(p => {
+    const rows = messages.filter(m => m.phase === p.id)
+    return { ...p, rows, ...calcActive(rows) }
+  })
+  const totalActiveMin = phaseRows.reduce((s, p) => s + p.activeMin, 0)
+  const totalSessions = phaseRows.reduce((s, p) => s + p.sessions, 0)
+  const totalHours = (totalActiveMin / 60).toFixed(1)
+  const codexCount = messages.filter(m => m.role !== 'user' && m.tool === 'Codex').length
+  const agCount = messages.filter(m => m.role !== 'user' && m.tool === 'Antigravity').length
   const span = (start, end) => {
     if (!start || !end) return '时间未记录'
     if (start === end) return start
@@ -479,6 +524,8 @@ tr:last-child td { border-bottom: none }
     t.rows = messages.slice(t.first - 1, t.last)
     t.phase = t.rows[0].phase
     t.span = span(t.rows[0].time, t.rows.at(-1).time)
+    t.activeMin = calcActive(t.rows).activeMin
+    t.tools = [...new Set(t.rows.map(m => m.tool).filter(Boolean))]
     t.rows.forEach(() => slots.push(t))
   })
   // Keep each source field separate so a match in progress or an attachment has a location.
@@ -492,7 +539,7 @@ tr:last-child td { border-bottom: none }
     return { m, n: i + 1, phase: m.phase, task: slots[i], fields }
   })
   const latest = tasks.at(-1)
-  $('stats').innerHTML = `<b>${phases.length}</b> 个阶段 · <b>${tasks.length}</b> 项任务 · <b>${messages.length}</b> 条消息`
+  $('stats').innerHTML = `<b>${phases.length}</b> 个阶段 · <b>${tasks.length}</b> 项任务 · <b>${messages.length}</b> 条消息 · 有效协作 <b>约 ${totalHours} 小时</b>（${totalSessions} 段连续会话）· Codex ${codexCount} / Antigravity ${agCount}`
   $('latest').innerHTML = `<span>最后记录</span><span>${escape(latest.result)}</span><small>查看 #${serial(latest.last)} ↗</small>`
   $('filter').insertAdjacentHTML('beforeend', [...new Set(messages.map(m => m.tool).filter(Boolean))]
     .map(tool => `<option value="${escape(tool)}">${escape(tool)}</option>`).join(''))
@@ -535,8 +582,10 @@ tr:last-child td { border-bottom: none }
       const count = p.id ? rows.filter(r => r.phase === p.id).length : rows.length
       const num = p.id ? String(p.id).padStart(2, '0') :
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>'
-      return `<button class="stage" data-act="phase" data-n="${p.id}" aria-label="${escape(p.name)}，${count} ${rows === tasks ? '项任务' : '条消息'}" aria-pressed="${p.id === state.phase}">
-        <span class="num">${num}</span><span class="label">${escape(phaseName(p))}</span><span class="total">${count}</span>
+      const pr = p.id ? phaseRows.find(x => x.id === p.id) : null
+      const durSub = p.id ? (pr ? fmtDurShort(pr.activeMin) : '') : `有效约 ${totalHours}h`
+      return `<button class="stage" data-act="phase" data-n="${p.id}" aria-label="${escape(p.name)}，${count} ${rows === tasks ? '项任务' : '条消息'}，${escape(durSub)}" aria-pressed="${p.id === state.phase}">
+        <span class="num">${num}</span><span class="label-wrap"><span class="label">${escape(phaseName(p))}</span><span class="dur-sub">${escape(durSub)}</span></span><span class="total">${count}</span>
         <span class="mobile">${p.id ? '阶段 ' + p.id : '全部'}</span></button>`
     }).join('')
     $('chat-search').value = state.q
@@ -635,14 +684,15 @@ tr:last-child td { border-bottom: none }
     const p = phaseRows.find(p => p.id === id)
     const times = span(p.rows[0].time, p.rows.at(-1).time)
     return `<div class="group"><span class="group-num">阶段 ${id}</span><h2>${escape(phaseName(p))}</h2>
-      <span class="small">${escape(times)}</span>
+      <span class="small">${escape(times)} · 有效${escape(fmtDur(p.activeMin))}</span>
       ${id === 5 ? '<p class="small">本阶段的消息分两段出现，保留原始顺序。</p>' : ''}</div>`
   }
 
   function card(t) {
     const imageCount = t.rows.reduce((total, m) => total + (m.images?.length || 0), 0)
+    const toolTags = t.tools.map(x => `<span class="tool-tag">${escape(x)}</span>`).join('')
     return `<article class="card task" id="task-${t.index}">
-      <div class="row split card-head"><h3>${escape(t.title)}</h3><span class="small">${escape(t.span)}</span></div>
+      <div class="row split card-head"><h3>${escape(t.title)}</h3><div class="card-meta">${toolTags}<span class="small">${escape(t.span)}</span><span class="dur-tag">${escape(fmtDur(t.activeMin))}</span></div></div>
       <dl class="brief"><dt>需求</dt><dd>${escape(t.ask)}</dd><dt>处理</dt><dd>${escape(t.work)}</dd><dt>结果</dt><dd>${escape(t.result)}</dd></dl>
       <div class="source row wrap"><div class="refs row small">依据 ${t.refs.map(n =>
         `<button class="ref" data-act="open" data-n="${n}" title="定位到原始消息 #${serial(n)}">#${serial(n)}</button>`).join('')}</div>
@@ -719,7 +769,7 @@ tr:last-child td { border-bottom: none }
     $('controls').innerHTML = back(label) + steps
     $('content').innerHTML = `<p class="small">${escape(byPhase.get(t.phase).name)}</p>
       <h2 class="detail-title">${escape(t.title)}</h2>
-      <div class="row split wrap context"><span>原始对话 · #${serial(t.first)}–#${serial(t.last)} · 共 ${t.rows.length} 条</span>
+      <div class="row split wrap context"><span>原始对话 · #${serial(t.first)}–#${serial(t.last)} · 共 ${t.rows.length} 条 · 有效${escape(fmtDur(t.activeMin))}</span>
         <div class="row">${formatButton()}<button class="link" data-act="play">从这里回放</button></div></div>
       ${records.slice(t.first - 1, t.last).map(message).join('')}
       <div class="row split wrap">${back(label)}${steps}</div>`
