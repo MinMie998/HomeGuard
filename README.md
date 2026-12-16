@@ -107,13 +107,16 @@ flowchart LR
 - **本地启动 Web 仪表盘**：双击 [`desktop/frontend/start_ui.bat`](desktop/frontend/start_ui.bat)，访问 `http://localhost:5173`。
 
 ### 2. 启动电脑端上位机（Windows）
-- **C# 轻量串口监视器**（无需 Node.js / VS，单文件直编）：
+三款上位机源码分别位于 `desktop/` 下（独立交付压缩包中另附开箱即用的 `UpperComputers/` 目录，按 `01-CSharp-Monitor` / `02-Web-Dashboard` / `03-Color-Terminal-TUI` 分开存放）：
+
+- **01 · C# 轻量串口监视器**（无需 Node.js / VS，单文件直编）：
   ```powershell
   .\desktop\monitor\build.ps1
   .\desktop\dist\HomeGuardMonitor.exe
   ```
   > 详细接线、COM 口要求与无硬件离线自测见 [`desktop/monitor/README.md`](desktop/monitor/README.md)。
-- **彩色终端 TUI / 多窗共享串口**：双击 [`desktop/HomeGuard.cmd`](desktop/HomeGuard.cmd)，或进入 [`desktop/backend/`](desktop/backend/README.md) 运行 `npm ci && npm run build`。
+- **02 · Web 图形仪表盘**（纯静态零编译）：双击 [`desktop/frontend/start_ui.bat`](desktop/frontend/start_ui.bat)，访问 `http://localhost:5173`。
+- **03 · 彩色终端 TUI / 多窗共享串口**：双击 [`desktop/HomeGuard.cmd`](desktop/HomeGuard.cmd)（或使用已打包的单文件 `HomeGuard.exe`）；如需多窗共享串口，进入 [`desktop/backend/`](desktop/backend/README.md) 运行 `npm ci && npm run build`。
 
 ### 3. 编译固件与手机端
 - **STM32**：按 [构建依赖](docs/dependencies.md) 准备好 ST 官方固件包后，用 Keil 打开 [`HomeGuard_LVGL.uvprojx`](stm32/Projects/HomeGuard_F429/MDK-ARM/HomeGuard_LVGL.uvprojx) 编译烧录（`HomeGuard_LVGL` 输出文本，`HomeGuard_LVGL_Binary` 输出二进制）。
@@ -125,6 +128,6 @@ flowchart LR
 ## 更多文档与记录
 
 - **在线图文手册**：[https://minmie998.github.io/HomeGuard/](https://minmie998.github.io/HomeGuard/)
-- **项目开发历程**：[5 个阶段演进路线](https://minmie998.github.io/HomeGuard/journey.html) · [完整原始对话实录](https://minmie998.github.io/HomeGuard/history.html)
+- **项目开发历程**：[5 个阶段演进路线（含耗时统计）](https://minmie998.github.io/HomeGuard/journey.html) · [完整原始对话实录](https://minmie998.github.io/HomeGuard/history.html)
 - **桌面端全量说明**：[三款上位机架构与编译清单](desktop/README.md)
 - **环境与协议**：[构建依赖](docs/dependencies.md) · [跨端接口交接](docs/BACKEND_HANDOFF.md) · [串口协议](stm32/Projects/HomeGuard_F429/Comm/PROTOCOL.md)

@@ -111,6 +111,8 @@ desktop/
 | **Node 共用后端** | `desktop/backend/src/*.ts`（7 个 `.ts`） | `tsconfig.json` + `npm run build` (`tsc`) | `desktop/backend/dist/server.js`（`npm start`） |
 | **彩色终端 TUI** | `src/cli/*.ts`（6 个）+ 复用上层 `protocol.ts`/`source.ts`/`telemetry.ts`；打包时额外嵌入 `serialport.node` 与 `tools/rtt/start.ps1` | 源码运行：`tsc`；单文件打包：`npm run pack:win` (`esbuild` + Node SEA) | 源码：`desktop/HomeGuard.cmd`；独立包：`desktop/dist/HomeGuard.exe` |
 
+> **独立上位机交付包**：在本地打包的交付目录 `UpperComputers/` 中，上述 3 款上位机已按 `01-CSharp-Monitor/`（`HomeGuardMonitor.exe`）、`02-Web-Dashboard/`（静态前端 + `start_ui.bat`）、`03-Color-Terminal-TUI/`（单文件 `HomeGuard.exe`）分开整理，解压即可直接运行。
+>
 > **与其他 PC 工具的区分**：`stm32/Projects/HomeGuard_F429/PcSimulator/` 是复用板端界面的 LVGL+SDL2 桌面模拟器（CMake 编译），`simulator/` 是早期暖色玄关原型，二者均不是串口上位机。
 
 ## 四、快速验证命令
